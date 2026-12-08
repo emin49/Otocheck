@@ -7,14 +7,16 @@ export function AuthCard({
   description,
   children,
   footer,
+  wide,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  wide?: boolean;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+    <div className={`mx-auto flex w-full flex-col gap-4 ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
       <Card>
         <CardHeader>
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

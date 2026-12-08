@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@otocheck/database';
 import type { LoginInput, RegisterInput, RoleCode } from '@otocheck/shared';
 import { APP_ENV, type AppEnv } from '../config/config.module.js';
 import { AppException } from '../common/errors/app.exception.js';
@@ -73,16 +74,43 @@ export class AuthService {
       select: { id: true },
     });
     if (existing) {
-      const t = mailTemplates.alreadyRegistered(
-        this.webLink('/giris'),
-        this.webLink('/parola-sifirla'),
-      );
-      await this.mail.send({ to: input.email, ...t });
+      await this.notifyAlreadyRegistered(input.email);
       return;
     }
 
     const docs = await this.currentConsentDocuments();
     const verifyToken = randomToken();
+    try {
+      await this.createRegisteredUser(input, client, docs, passwordHash, verifyToken);
+    } catch (err) {
+      // Aynı e-postayla eşzamanlı kayıt: unique ihlali kayıtlı adres gibi ele alınır (AC-003).
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        await this.notifyAlreadyRegistered(input.email);
+        return;
+      }
+      throw err;
+    }
+    await this.mail.send({
+      to: input.email,
+      ...mailTemplates.verifyEmail(this.webLink('/e-posta-dogrula', verifyToken)),
+    });
+  }
+
+  private async notifyAlreadyRegistered(email: string): Promise<void> {
+    const t = mailTemplates.alreadyRegistered(
+      this.webLink('/giris'),
+      this.webLink('/parola-sifirla'),
+    );
+    await this.mail.send({ to: email, ...t });
+  }
+
+  private async createRegisteredUser(
+    input: RegisterInput,
+    client: ClientInfo,
+    docs: Record<'KVKK_NOTICE' | 'TERMS_OF_USE' | 'COMMERCIAL_MESSAGE', string>,
+    passwordHash: string,
+    verifyToken: string,
+  ): Promise<void> {
     await this.prisma.client.$transaction(async (tx) => {
       const roles = await tx.role.findMany({
         where: { code: { in: DEFAULT_ROLES[input.accountType] } },
@@ -129,10 +157,6 @@ export class AuthService {
         },
         tx,
       );
-    });
-    await this.mail.send({
-      to: input.email,
-      ...mailTemplates.verifyEmail(this.webLink('/e-posta-dogrula', verifyToken)),
     });
   }
 

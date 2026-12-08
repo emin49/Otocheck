@@ -42,3 +42,45 @@
 - ⏳ **E-posta gönderimi:** şu an doğrudan SMTP ile, hata loglanıyor. Outbox + kuyruk ile yeniden deneme planlı.
 - ⏳ **Rate limit:** sayaçlar bellekte tutuluyor. Çoklu örnek için Redis'e taşınacak.
 - ⏳ **Kilitli hesap yanıtı (429):** hesabın varlığını dolaylı açığa vurabilir. IP bazlı uç limiti ile sınırlandı; risk kaydına eklenecek.
+
+## Dilim 2 — Web kimlik ekranları + galeri (organizasyon) — 2026-12-08
+
+### Tamamlananlar
+| Kapsam | Durum | Kanıt |
+|---|---|---|
+| Web: kayıt, giriş (`returnTo`, açık yönlendirme önlemi), e-posta doğrulama, parola sıfırlama, Hesabım (profil, oturumlar, parola değiştirme), üst menüde oturum durumu | ✅ | `e2e/auth.spec.ts`, `test/api-client.spec.ts` |
+| Yasal metin sayfası `/yasal/[slug]` + `GET /legal/documents/{type}/current` (TASLAK etiketli) | ✅ | E2E + API entegrasyon |
+| Galeri oluşturma: kurumsal + e-postası doğrulanmış hesap, PENDING durum, oluşturan ADMIN — AC-005, AC-027 | ✅ | `organizations.integration.spec.ts`, `e2e/organization.spec.ts` |
+| Vergi no: VKN/TCKN kontrol hanesi doğrulaması, AES-256-GCM şifreleme, blind index ile tekillik, maskeli gösterim — AC-028, INV-O02 | ✅ | aynı |
+| Ekip: davet (e-posta), kabul, izin seti güncelleme, ekipten çıkarma — AC-033, AC-035 (son ADMIN), AC-036 (anında etkili) | ✅ | aynı |
+| Org bağlamlı yetki: `@RequireOrgPolicy`; üye olmayana 404, izinsiz üyeye 403 (ADR-024) | ✅ | aynı |
+| Davet kabulünde RLS: `app_invitation_org` (SECURITY DEFINER) | ✅ | `rls.integration.spec.ts` |
+| Galeri web ekranları: `/galeri/olustur`, `/galeri/[id]` (profil, ekip, izinler, davet), `/davet` | ✅ | `e2e/organization.spec.ts` |
+| Parola değiştirme | 🟡 | Uç nokta ve arayüz hazır; otomatik testi henüz yok |
+
+### Bu dilimde bulunan ve düzeltilen hatalar
+- **Hidrasyon öncesi form gönderimi:** React hazır olmadan butona basılırsa tarayıcı formu varsayılan GET ile gönderiyordu; e-posta ve parola URL'ye düşebilirdi.
+  - Formlar artık `method="post"` kullanıyor ve gönder butonu hidrasyona kadar pasif.
+  - E2E testi bu durumu kontrol ediyor.
+- **Eşzamanlı kayıt:** aynı e-postayla paralel kayıtta veritabanı tekillik kısıtı 500 döndürüyordu (AC-003 ihlali).
+  - Artık "kayıtlı adres" gibi ele alınıp aynı 202 yanıtı dönüyor.
+  - Entegrasyon testi var.
+- **`/me` üyelikleri:** RLS bağlamı olmadan okunduğu için üyelikler hep boş dönüyordu; artık RLS bağlamında okunuyor.
+
+### Testler
+- **Unit:** shared 31, API 31, database 4, web 13.
+- **Entegrasyon:** database 33, API 44.
+- **E2E:** 10 test; kararlılık için 4 kez tekrarlandı, 40/40 geçti.
+- lint, typecheck, build ve format kontrolleri temiz.
+
+### Kararlar
+- **ADR-024:** org izinleri yalnızca üyelik bağlamında geçerli; davet kabulünde RLS; vergi no şifreleme.
+- **Yeni hata kodları:** `ORGANIZATION_ALREADY_EXISTS`, `MEMBER_ALREADY_EXISTS`, `LAST_ADMIN` (hepsi 409).
+- **Yeni zorunlu ortam değişkeni `FIELD_ENCRYPTION_KEY`:** `pnpm bootstrap`, mevcut `.env` dosyasına `.env.example`'daki eksik değişkenleri artık otomatik ekliyor.
+
+### Bilinen eksikler / sonraki dilimler
+- ⏳ **Galeri doğrulama başvurusu (FR-141, AC-029…032):** belge yükleme akışına (depolama, ClamAV taraması) ve admin paneline bağlı.
+- ⏳ **Telefon OTP (US-003) ve `ACCOUNT_NOT_VERIFIED` uygulama kuralları:** SMS sağlayıcısı seçimi bekleniyor.
+- ⏳ **Anahtar yönetimi:** alan şifreleme anahtarı için rotasyon ve KMS.
+- ⏳ **Galeri profil düzenleme arayüzü:** API hazır (`PATCH`), ekranı yok.
+- ⏳ **Önceki dilimden devam eden konular:** outbox ile e-posta, Redis tabanlı rate limit, kilitli hesap yanıtı (429) riski.

@@ -1,38 +1,14 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { expectAccessible, mailLink } from './helpers';
 
 /**
  * Kimlik akışı uçtan uca (TC-E2E-001): kayıt → e-posta (Mailpit) → doğrulama →
  * giriş → hesabım → çıkış. Gerçek API, Postgres, Redis ve Mailpit ile çalışır.
  */
-const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 const PASSWORD = 'test_only_pw_e2e_flow';
 
-async function mailLink(to: string, pathPart: string): Promise<string> {
-  for (let i = 0; i < 40; i++) {
-    const search = await fetch(
-      `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`,
-    );
-    const { messages } = (await search.json()) as { messages: { ID: string }[] };
-    for (const m of messages ?? []) {
-      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as {
-        Text: string;
-      };
-      const match = new RegExp(`https?://\\S*${pathPart}\\?token=[A-Za-z0-9_-]+`).exec(msg.Text);
-      if (match) return new URL(match[0]).pathname + new URL(match[0]).search;
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`E-posta bulunamadı: ${to}`);
-}
-
-async function expectAccessible(page: Page) {
-  const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
-  expect(a11y.violations).toEqual([]);
-}
-
 test('kayıt, e-posta doğrulama, giriş, hesabım ve çıkış', async ({ page }) => {
-  const email = `e2e${Date.now()}@ornek.test`;
+  const email = `e2e${Date.now()}${Math.floor(Math.random() * 1e6)}@ornek.test`;
 
   await page.goto('/');
   await page
@@ -71,7 +47,7 @@ test('kayıt, e-posta doğrulama, giriş, hesabım ve çıkış', async ({ page 
   await page.getByLabel('Parola').fill(PASSWORD);
   await page.getByRole('button', { name: 'Giriş yap' }).click();
 
-  await expect(page).toHaveURL(/\/hesap$/);
+  await expect(page).toHaveURL((u) => u.pathname === '/hesap');
   await expect(page.getByRole('heading', { level: 1, name: 'Hesabım' })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByText('Etkin', { exact: true })).toBeVisible();
@@ -110,4 +86,10 @@ test('yasal metin taslak olarak işaretli gösterilir', async ({ page }) => {
 test('açık yönlendirme engellenir: returnTo dış adres olamaz', async ({ page }) => {
   await page.goto('/giris?returnTo=//kotu.example');
   await expect(page.getByRole('heading', { level: 1, name: 'Giriş yap' })).toBeVisible();
+});
+
+test("giriş formu hidrasyon öncesi parolayı URL'ye taşıyamaz", async ({ page }) => {
+  await page.goto('/giris');
+  await expect(page.locator('form')).toHaveAttribute('method', 'post');
+  await expect(page.getByRole('button', { name: 'Giriş yap' })).toBeEnabled();
 });

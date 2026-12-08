@@ -3,11 +3,13 @@
 import { Alert, Button, TextField } from '@otocheck/ui';
 import { type FormEvent, useState } from 'react';
 import { api, fieldErrors, problemMessage } from '@/lib/api-client';
+import { useHydrated } from '@/lib/use-hydrated';
 import { tr } from '@/i18n/tr';
 
 const t = tr.auth.forgot;
 
 export function ForgotForm() {
+  const hydrated = useHydrated();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -27,7 +29,7 @@ export function ForgotForm() {
 
   if (done) return <Alert tone="success">{t.done}</Alert>;
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       {formError && <Alert tone="danger">{formError}</Alert>}
       <TextField
         name="email"
@@ -37,7 +39,7 @@ export function ForgotForm() {
         required
         error={errors.email}
       />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {pending ? t.submitting : t.submit}
       </Button>
     </form>

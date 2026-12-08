@@ -428,3 +428,24 @@ describe('Yasal metinler (NFR-051)', () => {
     await request(app.getHttpServer()).get('/api/v1/legal/documents/COOKIE/current').expect(404);
   });
 });
+
+describe('Eşzamanlı kayıt', () => {
+  it('aynı e-postayla paralel kayıtlar 500 değil aynı 202 yanıtını alır (AC-003)', async () => {
+    const email = `paralel${Date.now()}@ornek.test`;
+    const body = {
+      accountType: 'INDIVIDUAL',
+      email,
+      password: 'test_only_pw_correct',
+      firstName: 'Paralel',
+      lastName: 'Kayıt',
+      consents: { kvkkNotice: true, termsOfUse: true },
+    };
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        request(app.getHttpServer()).post('/api/v1/auth/register').send(body),
+      ),
+    );
+    expect(results.map((r) => r.status)).toEqual([202, 202, 202, 202, 202]);
+    expect(await prisma.client.user.count({ where: { email } })).toBe(1);
+  });
+});

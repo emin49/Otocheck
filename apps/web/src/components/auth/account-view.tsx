@@ -13,9 +13,11 @@ import {
   TextField,
 } from '@otocheck/ui';
 import { ROLES, type RoleCode } from '@otocheck/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, type ApiResult, fieldErrors, problemMessage } from '@/lib/api-client';
+import { useHydrated } from '@/lib/use-hydrated';
 import { tr } from '@/i18n/tr';
 
 const t = tr.auth.account;
@@ -27,6 +29,7 @@ interface Me {
   emailVerified: boolean;
   profile: { firstName: string; lastName: string } | null;
   roles: RoleCode[];
+  memberships: { organizationId: string; displayName: string; memberRole: 'ADMIN' | 'EMPLOYEE' }[];
 }
 
 interface Session {
@@ -174,6 +177,37 @@ export function AccountView() {
         </CardContent>
       </Card>
 
+      {(me.memberships.length > 0 || me.accountType === 'CORPORATE') && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{tr.org.myOrgs}</CardTitle>
+            {me.memberships.length === 0 && (
+              <CardDescription>{tr.org.createCtaBody}</CardDescription>
+            )}
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {me.memberships.map((m) => (
+              <Link
+                key={m.organizationId}
+                href={`/galeri/${m.organizationId}`}
+                className="flex items-center justify-between rounded-md border border-border p-3 text-sm hover:bg-muted"
+              >
+                <span className="font-medium">{m.displayName}</span>
+                <Badge>{tr.org.roles[m.memberRole]}</Badge>
+              </Link>
+            ))}
+            {me.memberships.length === 0 && (
+              <div>
+                {/* AC-005: kurumsal hesap galeri sihirbazına yönlendirilir */}
+                <Button asChild>
+                  <Link href="/galeri/olustur">{tr.org.createCta}</Link>
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>{t.sessions}</CardTitle>
@@ -220,6 +254,7 @@ export function AccountView() {
 }
 
 function ChangePasswordCard({ onChanged }: { onChanged: () => void }) {
+  const hydrated = useHydrated();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string }>();
   const [pending, setPending] = useState(false);
@@ -255,7 +290,7 @@ function ChangePasswordCard({ onChanged }: { onChanged: () => void }) {
         <CardTitle>{t.changePassword}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={onSubmit} noValidate className="flex max-w-sm flex-col gap-4">
+        <form method="post" onSubmit={onSubmit} noValidate className="flex max-w-sm flex-col gap-4">
           {message && <Alert tone={message.tone}>{message.text}</Alert>}
           <TextField
             name="currentPassword"
@@ -275,7 +310,7 @@ function ChangePasswordCard({ onChanged }: { onChanged: () => void }) {
             error={errors.newPassword}
           />
           <div>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || !hydrated}>
               {t.save}
             </Button>
           </div>

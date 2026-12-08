@@ -5,6 +5,7 @@ import { LEGAL_SLUGS } from '@otocheck/shared';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { api, fieldErrors, problemMessage } from '@/lib/api-client';
+import { useHydrated } from '@/lib/use-hydrated';
 import { tr } from '@/i18n/tr';
 
 const t = tr.auth.register;
@@ -22,6 +23,7 @@ function LegalLink({ type, children }: { type: keyof typeof LEGAL_SLUGS; childre
 }
 
 export function RegisterForm({ mailpitUrl }: { mailpitUrl?: string }) {
+  const hydrated = useHydrated();
   const [accountType, setAccountType] = useState<'INDIVIDUAL' | 'CORPORATE'>('INDIVIDUAL');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
@@ -75,7 +77,7 @@ export function RegisterForm({ mailpitUrl }: { mailpitUrl?: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       {formError && <Alert tone="danger">{formError}</Alert>}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t.accountType}</legend>
@@ -171,7 +173,7 @@ export function RegisterForm({ mailpitUrl }: { mailpitUrl?: string }) {
           }
         />
       </div>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {pending ? t.submitting : t.submit}
       </Button>
     </form>

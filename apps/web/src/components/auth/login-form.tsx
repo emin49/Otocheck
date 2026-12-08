@@ -11,11 +11,13 @@ import {
   problemMessage,
   safeReturnTo,
 } from '@/lib/api-client';
+import { useHydrated } from '@/lib/use-hydrated';
 import { tr } from '@/i18n/tr';
 
 const t = tr.auth.login;
 
 export function LoginForm({ returnTo }: { returnTo?: string }) {
+  const hydrated = useHydrated();
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
@@ -41,7 +43,7 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       {formError && <Alert tone="danger">{formError}</Alert>}
       <TextField
         name="email"
@@ -67,7 +69,7 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
           {t.forgot}
         </Link>
       </div>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {pending ? t.submitting : t.submit}
       </Button>
     </form>
