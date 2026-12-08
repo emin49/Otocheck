@@ -5,3 +5,4 @@ export * from './domain/state-machine.js';
 export * from './domain/listing.js';
 export * from './domain/transaction.js';
 export * from './auth.js';
+export * from './legal.js';

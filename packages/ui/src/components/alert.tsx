@@ -7,6 +7,7 @@ const alertVariants = cva('rounded-md border p-4 text-sm', {
     tone: {
       info: 'border-navy-100 bg-navy-50 text-navy-800',
       warning: 'border-warning/30 bg-warning-soft text-warning',
+      success: 'border-success/30 bg-success-soft text-success',
       danger: 'border-danger/30 bg-danger-soft text-danger',
     },
   },

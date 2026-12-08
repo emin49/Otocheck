@@ -3,6 +3,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { UserMenu } from '@/components/auth/user-menu';
 import { tr } from '@/i18n/tr';
 
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/" className="text-xl font-bold tracking-tight">
               OTO<span className="text-turquoise-500">CHECK</span>
             </Link>
-            <ul className="flex gap-6 text-sm">
+            <ul className="flex items-center gap-6 text-sm">
               <li>
                 <Link href="/" className="hover:text-turquoise-100">
                   {tr.nav.home}
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   {tr.nav.status}
                 </Link>
               </li>
+              <UserMenu />
             </ul>
           </nav>
         </header>

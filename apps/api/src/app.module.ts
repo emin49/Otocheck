@@ -10,6 +10,7 @@ import { APP_ENV, type AppEnv, ConfigModule } from './config/config.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
+import { LegalModule } from './legal/legal.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { InfraModule } from './infra/infra.module.js';
 
@@ -30,6 +31,7 @@ import { InfraModule } from './infra/infra.module.js';
     MailModule,
     AuditModule,
     AuthModule,
+    LegalModule,
     HealthModule,
   ],
   providers: [

@@ -416,3 +416,15 @@ describe('Parola sıfırlama (US-006)', () => {
       .expect(400);
   });
 });
+
+describe('Yasal metinler (NFR-051)', () => {
+  it('güncel TASLAK metni sürüm ve hash ile döner; bilinmeyen tür 404', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/legal/documents/KVKK_NOTICE/current')
+      .expect(200);
+    expect(res.body).toMatchObject({ type: 'KVKK_NOTICE', version: '0.1-taslak', draft: true });
+    expect(res.body.contentHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(res.body.body).toContain('TASLAK');
+    await request(app.getHttpServer()).get('/api/v1/legal/documents/COOKIE/current').expect(404);
+  });
+});
