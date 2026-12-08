@@ -39,6 +39,9 @@ export const serverEnvSchema = z
       .optional()
       .transform((v) => v || undefined),
     JWT_ISSUER: z.string().min(1).default('otocheck'),
+    // Alan şifreleme (vergi no, telefon — docs/20 §5). HKDF ile şifreleme ve
+    // blind index anahtarları türetilir. Değiştirilirse mevcut veri okunamaz.
+    FIELD_ENCRYPTION_KEY: z.string().min(32, 'En az 32 karakter olmalı'),
     COOKIE_SECURE: boolString(false),
     // E-posta: smtp (Mailpit/gerçek sağlayıcı) veya memory (yalnızca test).
     MAIL_TRANSPORT: z.enum(['smtp', 'memory']).default('smtp'),
@@ -75,7 +78,7 @@ export const serverEnvSchema = z
           message: 'Üretimde e-posta SMTP ile gönderilmeli',
         });
       }
-      for (const key of ['S3_SECRET_ACCESS_KEY', 'DATABASE_URL'] as const) {
+      for (const key of ['S3_SECRET_ACCESS_KEY', 'DATABASE_URL', 'FIELD_ENCRYPTION_KEY'] as const) {
         if (/local_dev/.test(env[key])) {
           ctx.addIssue({
             code: 'custom',

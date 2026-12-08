@@ -23,6 +23,8 @@ INSERT INTO organizations(id,type,legal_name,display_name,slug,tax_number_encryp
  ('${ORG_B}','DEALER','RLS B','RLS B','rls-b','\\x00','rhB','Çankaya','Ankara','Çankaya','x',now());
 INSERT INTO vehicles(id,model_year,mileage_km,fuel_type,transmission,body_type,updated_at) VALUES
  ('${VEHICLE}',2020,74000,'DIESEL','AUTOMATIC','SEDAN',now());
+INSERT INTO organization_invitations(id,organization_id,email,member_role,permission_codes,token_hash,invited_by,expires_at) VALUES
+ ('00000000-0000-7000-9000-0000000000e1','${ORG_B}','davetli@test.local','EMPLOYEE','{}','rls-invite-hash','${U_DEALER_B}',now() + interval '1 day');
 INSERT INTO listings(id,vehicle_id,owner_user_id,organization_id,status,price,updated_at) VALUES
  ('${L_ACTIVE}','${VEHICLE}','${U_SELLER_A}',NULL,'ACTIVE',865000,now()),
  ('${L_DRAFT_A}','${VEHICLE}','${U_SELLER_A}','${ORG_A}','DRAFT',500000,now());
@@ -31,6 +33,7 @@ INSERT INTO listings(id,vehicle_id,owner_user_id,organization_id,status,price,up
 const CLEANUP = `
 DELETE FROM listings WHERE id IN ('${L_ACTIVE}','${L_DRAFT_A}');
 DELETE FROM vehicles WHERE id = '${VEHICLE}';
+DELETE FROM organization_invitations WHERE organization_id = '${ORG_B}';
 DELETE FROM organizations WHERE id IN ('${ORG_A}','${ORG_B}');
 DELETE FROM users WHERE id IN ('${U_SELLER_A}','${U_DEALER_B}');
 `;
@@ -54,6 +57,21 @@ describe('RLS tenant izolasyonu', () => {
     await app.$disconnect();
     await owner.query(CLEANUP);
     await owner.end();
+  });
+
+  it('davet satırı üye olmayana görünmez; app_invitation_org yalnızca token hash ile org kimliği verir', async () => {
+    const hidden = await withTenantContext(app, { userId: U_SELLER_A, orgIds: [] }, (tx) =>
+      tx.organizationInvitation.findMany({ where: { tokenHash: 'rls-invite-hash' } }),
+    );
+    expect(hidden).toEqual([]);
+    const [hit] = await app.$queryRaw<
+      { org: string | null }[]
+    >`SELECT app_invitation_org('rls-invite-hash') AS org`;
+    expect(hit?.org).toBe(ORG_B);
+    const [miss] = await app.$queryRaw<
+      { org: string | null }[]
+    >`SELECT app_invitation_org('yanlis') AS org`;
+    expect(miss?.org).toBeNull();
   });
 
   it('uygulama rolü RLS bypass yetkisine sahip değildir', async () => {

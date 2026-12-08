@@ -1,13 +1,13 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
-import type { AuthzSnapshot } from './authz.service.js';
+import type { AuthzSnapshot, OrgMembership } from './authz.service.js';
 
 /** PolicyGuard'ın doğruladığı istek kullanıcısı. */
 export interface RequestUser extends AuthzSnapshot {
   sessionFamilyId: string;
 }
 
-export type AuthedRequest = Request & { user?: RequestUser };
+export type AuthedRequest = Request & { user?: RequestUser; orgMembership?: OrgMembership };
 
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
   const req = ctx.switchToHttp().getRequest<AuthedRequest>();

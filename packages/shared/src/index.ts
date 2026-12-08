@@ -6,3 +6,4 @@ export * from './domain/listing.js';
 export * from './domain/transaction.js';
 export * from './auth.js';
 export * from './legal.js';
+export * from './organization.js';

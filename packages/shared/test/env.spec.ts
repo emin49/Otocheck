@@ -7,6 +7,7 @@ const valid = {
   S3_ACCESS_KEY_ID: 'k',
   S3_SECRET_ACCESS_KEY: 's',
   WEB_ORIGIN: 'http://localhost:3000',
+  FIELD_ENCRYPTION_KEY: 'unit_test_field_key_that_is_long_enough',
 };
 
 describe('parseServerEnv', () => {
@@ -44,5 +45,20 @@ describe('parseServerEnv', () => {
     expect(() =>
       parseServerEnv({ ...valid, APP_ENV: 'production', S3_SECRET_ACCESS_KEY: 'local_dev_x' }),
     ).toThrow(/S3_SECRET_ACCESS_KEY/);
+  });
+});
+
+describe('alan şifreleme anahtarı', () => {
+  it('kısa anahtar reddedilir; üretimde yerel anahtar kullanılamaz', () => {
+    expect(() => parseServerEnv({ ...valid, FIELD_ENCRYPTION_KEY: 'kisa' })).toThrow(
+      /FIELD_ENCRYPTION_KEY/,
+    );
+    expect(() =>
+      parseServerEnv({
+        ...valid,
+        APP_ENV: 'production',
+        FIELD_ENCRYPTION_KEY: 'local_dev_field_encryption_key_only',
+      }),
+    ).toThrow(/FIELD_ENCRYPTION_KEY/);
   });
 });

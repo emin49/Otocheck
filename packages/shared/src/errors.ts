@@ -32,6 +32,12 @@ export const ERROR_CATALOG = {
   DOCUMENT_SENSITIVE_PUBLIC: { status: 409, title: 'Hassas belge herkese açık yapılamaz' },
   IDEMPOTENCY_KEY_REUSED: { status: 409, title: 'Bu istek anahtarı farklı bir istekle kullanıldı' },
   EMAIL_ALREADY_REGISTERED: { status: 409, title: 'Kayıt tamamlanamadı' },
+  ORGANIZATION_ALREADY_EXISTS: {
+    status: 409,
+    title: 'Bu vergi numarasıyla kayıtlı bir organizasyon var',
+  },
+  MEMBER_ALREADY_EXISTS: { status: 409, title: 'Bu kişi zaten organizasyon üyesi' },
+  LAST_ADMIN: { status: 409, title: 'Organizasyonun son yöneticisi çıkarılamaz' },
   FILE_TOO_LARGE: { status: 413, title: 'Dosya çok büyük' },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: 'Desteklenmeyen dosya türü' },
   VALUATION_INSUFFICIENT_DATA: { status: 422, title: 'Değerleme için yeterli veri yok' },

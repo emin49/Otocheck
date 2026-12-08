@@ -15,6 +15,7 @@ const env = parseServerEnv({
   S3_ACCESS_KEY_ID: 'k',
   S3_SECRET_ACCESS_KEY: 's',
   WEB_ORIGIN: 'http://localhost:3000',
+  FIELD_ENCRYPTION_KEY: 'unit_test_field_key_that_is_long_enough',
   APP_ENV: 'test',
   LOG_LEVEL: 'silent',
 });
@@ -67,6 +68,7 @@ function envSource(): Record<string, string> {
     S3_ACCESS_KEY_ID: 'k',
     S3_SECRET_ACCESS_KEY: 's',
     WEB_ORIGIN: 'https://otocheck.example',
+    FIELD_ENCRYPTION_KEY: 'unit_test_field_key_that_is_long_enough',
   };
 }
 
@@ -80,6 +82,7 @@ describe('PolicyGuard (yetki matrisi, docs/20 §4.1)', () => {
     phoneVerified: false,
     roles: ['INDIVIDUAL_BUYER'],
     permissions: ['offer.create', 'valuation.create'],
+    memberships: [],
   };
 
   function guardWith(

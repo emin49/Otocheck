@@ -29,7 +29,12 @@ export interface MeResponse {
   profile: { firstName: string; lastName: string; city: string | null } | null;
   roles: string[];
   permissions: string[];
-  memberships: { organizationId: string; displayName: string; memberRole: string }[];
+  memberships: {
+    organizationId: string;
+    displayName: string;
+    memberRole: string;
+    permissions: string[];
+  }[];
 }
 
 export interface SessionView {
@@ -60,16 +65,14 @@ export class MeController {
         email: true,
         accountType: true,
         profile: { select: { firstName: true, lastName: true, city: true } },
-        memberships: {
-          where: { status: 'ACTIVE' },
-          select: {
-            organizationId: true,
-            memberRole: true,
-            organization: { select: { displayName: true } },
-          },
-        },
       },
     });
+    // Üyelikler yetki önbelleğinden (RLS bağlamında okunmuş) gelir; org adları ayrıca.
+    const orgs = await this.prisma.client.organization.findMany({
+      where: { id: { in: user.memberships.map((m) => m.organizationId) } },
+      select: { id: true, displayName: true },
+    });
+    const names = new Map(orgs.map((o) => [o.id, o.displayName]));
     return {
       id: u.id,
       email: u.email,
@@ -80,10 +83,11 @@ export class MeController {
       profile: u.profile,
       roles: user.roles,
       permissions: user.permissions,
-      memberships: u.memberships.map((m) => ({
+      memberships: user.memberships.map((m) => ({
         organizationId: m.organizationId,
-        displayName: m.organization.displayName,
+        displayName: names.get(m.organizationId) ?? '',
         memberRole: m.memberRole,
+        permissions: m.permissions,
       })),
     };
   }

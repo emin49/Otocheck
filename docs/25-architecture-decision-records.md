@@ -140,3 +140,22 @@
   - Kayıtta roller: INDIVIDUAL → INDIVIDUAL_BUYER + INDIVIDUAL_SELLER; CORPORATE → INDIVIDUAL_BUYER (galeri oluşturunca org üyeliği, Dilim 2).
   - `JWT_PRIVATE_KEY` yerel/testte boşsa süreç başında geçici anahtar üretilir; üretimde zorunlu.
 - **Sonuçlar:** (+) Token'lar JS'e açık değil (XSS ile çalınamaz); tek origin sayesinde CORS gerekmez. (−) Tüm durum değiştiren istemci çağrıları CSRF başlığı eklemeli; mobil istemci (v2) için Bearer desteği ayrıca değerlendirilecek.
+
+## ADR-024 — Organizasyon izinleri ve davet kabulünde RLS
+- **Durum:** Kabul edildi (2026-12-08, Faz 4 / Dilim 2) — docs/20 §4.1 katman 3'ün uygulama ayrıntısı
+- **Bağlam:** `org.*` izinleri yalnızca ilgili organizasyonda geçerli olmalı. Ayrıca davetli kişi henüz üye olmadığı için, `organization_invitations` üzerindeki RLS daveti ona göstermez.
+- **Karar:**
+  - Platform izin kümesi (rollerden gelen) org kapsamlı izinleri **içermez**. Org izinleri yetki önbelleğinde üyelik başına tutulur:
+    - ADMIN üye galeri yöneticisinin tüm org izinlerini alır;
+    - EMPLOYEE yalnızca atananları alır (`ASSIGNABLE_MEMBER_PERMISSIONS`).
+  - `@RequireOrgPolicy({ param, permissions, readAnyPermission? })`:
+    - üye olmayan kullanıcı → **404** (kaynağın varlığı sızmaz);
+    - üye ama izni eksik → 403.
+  - Üyelik veya izin değişikliğinde hedef kullanıcının yetki önbelleği silinir; değişiklik anında etkili olur (AC-036).
+  - Davet kabulü: `app_invitation_org(token_hash)` adlı SECURITY DEFINER fonksiyonu. Yalnızca gizli token'ın hash'ini bilen çağırana organizasyon kimliğini döner; sonrası normal RLS bağlamında yürür. Token, docs/19'daki yol parametresi yerine istek gövdesinde gelir (`POST /organization-invitations/accept`), çünkü yol parametreleri erişim loglarına düşer.
+  - Vergi numarası:
+    - AES-256-GCM ile şifrelenir;
+    - tekillik HMAC blind index ile sağlanır (INV-O02);
+    - anahtarlar `FIELD_ENCRYPTION_KEY`'den HKDF ile türetilir;
+    - yanıtlarda maskelenir (son 2 hane).
+- **Sonuçlar:** (+) Org izinleri hiçbir uçta global olarak geçmez; davet akışı için admin bypass gerekmez. (−) Anahtar rotasyonu ve KMS henüz yok; şifreli değerdeki sürüm baytı bunun için ayrıldı.

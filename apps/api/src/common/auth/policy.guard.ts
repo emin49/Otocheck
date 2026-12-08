@@ -6,7 +6,9 @@ import { assertCsrf, readCookie } from '../../auth/cookies.js';
 import type { AuthedRequest } from '../../auth/request-user.js';
 import { TokenService } from '../../auth/token.service.js';
 import { AppException } from '../errors/app.exception.js';
-import { IS_PUBLIC, REQUIRED_POLICY } from './policy.decorators.js';
+import { IS_PUBLIC, ORG_POLICY, type OrgPolicyMeta, REQUIRED_POLICY } from './policy.decorators.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -52,6 +54,26 @@ export class PolicyGuard implements CanActivate {
     if (required.some((p) => !granted.has(p))) throw new AppException('FORBIDDEN');
 
     req.user = { ...snap, sessionFamilyId: claims.sid };
+
+    const orgPolicy = this.reflector.getAllAndOverride<OrgPolicyMeta>(ORG_POLICY, targets);
+    if (orgPolicy) {
+      const orgId = (req.params as Record<string, string | undefined>)[orgPolicy.param];
+      if (!orgId || !UUID.test(orgId)) throw new AppException('NOT_FOUND');
+      const membership = snap.memberships.find((m) => m.organizationId === orgId);
+      if (!membership) {
+        const canReadAny =
+          orgPolicy.readAnyPermission !== undefined &&
+          SAFE_METHODS.has(req.method) &&
+          granted.has(orgPolicy.readAnyPermission);
+        if (!canReadAny) throw new AppException('NOT_FOUND');
+      } else {
+        const orgGranted = new Set(membership.permissions);
+        if (orgPolicy.permissions.some((p) => !orgGranted.has(p))) {
+          throw new AppException('FORBIDDEN');
+        }
+        req.orgMembership = membership;
+      }
+    }
     return true;
   }
 }

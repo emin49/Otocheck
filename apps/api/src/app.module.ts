@@ -12,6 +12,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LegalModule } from './legal/legal.module.js';
 import { MailModule } from './mail/mail.module.js';
+import { OrganizationsModule } from './organizations/organizations.module.js';
 import { InfraModule } from './infra/infra.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { InfraModule } from './infra/infra.module.js';
     AuditModule,
     AuthModule,
     LegalModule,
+    OrganizationsModule,
     HealthModule,
   ],
   providers: [

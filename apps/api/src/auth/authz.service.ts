@@ -1,7 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import type { PermissionCode, RoleCode } from '@otocheck/shared';
+import { withTenantContext } from '@otocheck/database';
+import {
+  DEFAULT_ROLE_PERMISSIONS,
+  PERMISSIONS,
+  type PermissionCode,
+  type RoleCode,
+} from '@otocheck/shared';
 import { PrismaService } from '../infra/prisma.service.js';
 import { RedisService } from '../infra/redis.service.js';
+
+export interface OrgMembership {
+  organizationId: string;
+  memberId: string;
+  memberRole: 'ADMIN' | 'EMPLOYEE';
+  /** Bu organizasyon bağlamında geçerli org izinleri. */
+  permissions: PermissionCode[];
+}
+
+const isOrgScoped = (p: string) => PERMISSIONS[p as PermissionCode]?.orgScoped === true;
+
+/** Org ADMIN üyesi galeri yöneticisinin tüm org izinlerine sahiptir. */
+export const ORG_ADMIN_PERMISSIONS: PermissionCode[] =
+  DEFAULT_ROLE_PERMISSIONS.DEALER_ADMIN.filter(isOrgScoped);
 
 export interface AuthzSnapshot {
   userId: string;
@@ -10,8 +30,9 @@ export interface AuthzSnapshot {
   emailVerified: boolean;
   phoneVerified: boolean;
   roles: RoleCode[];
-  /** Rollerden gelen platform izinleri (org izinleri üyelik bağlamında ayrıca değerlendirilir). */
+  /** Rollerden gelen platform izinleri; org kapsamlı izinler burada YOK (memberships'te). */
   permissions: PermissionCode[];
+  memberships: OrgMembership[];
 }
 
 const SNAPSHOT_TTL_SEC = 60;
@@ -58,8 +79,23 @@ export class AuthzService {
     });
     if (!user) return null;
     const permissions = new Set<string>();
-    for (const r of user.roles)
-      for (const p of r.role.permissions) permissions.add(p.permission.code);
+    for (const r of user.roles) {
+      for (const p of r.role.permissions) {
+        if (!isOrgScoped(p.permission.code)) permissions.add(p.permission.code);
+      }
+    }
+    // organization_members RLS'ye tabidir: kullanıcı yalnızca kendi üyeliklerini görür.
+    const members = await withTenantContext(this.prisma.client, { userId, orgIds: [] }, (tx) =>
+      tx.organizationMember.findMany({
+        where: { userId, status: 'ACTIVE', organization: { deletedAt: null } },
+        select: {
+          id: true,
+          organizationId: true,
+          memberRole: true,
+          permissions: { select: { permission: { select: { code: true } } } },
+        },
+      }),
+    );
     const snap: AuthzSnapshot = {
       userId: user.id,
       status: user.status,
@@ -68,6 +104,15 @@ export class AuthzService {
       phoneVerified: user.phoneVerifiedAt !== null,
       roles: user.roles.map((r) => r.role.code as RoleCode),
       permissions: [...permissions] as PermissionCode[],
+      memberships: members.map((m) => ({
+        organizationId: m.organizationId,
+        memberId: m.id,
+        memberRole: m.memberRole,
+        permissions:
+          m.memberRole === 'ADMIN'
+            ? ORG_ADMIN_PERMISSIONS
+            : (m.permissions.map((p) => p.permission.code).filter(isOrgScoped) as PermissionCode[]),
+      })),
     };
     await this.redis.client
       .set(this.key(userId), JSON.stringify(snap), 'EX', SNAPSHOT_TTL_SEC)

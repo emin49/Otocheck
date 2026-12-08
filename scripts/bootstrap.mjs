@@ -32,7 +32,32 @@ if (!fs.existsSync(envFile)) {
   fs.copyFileSync(path.join(root, '.env.example'), envFile);
   console.log('✔ .env oluşturuldu (.env.example kopyası — yalnızca yerel değerler)');
 } else {
-  console.log('✔ .env mevcut, değiştirilmedi');
+  // Yeni sürümlerde eklenen değişkenleri, mevcut değerlere dokunmadan sona ekle.
+  const keys = (text) =>
+    new Set(
+      text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith('#') && l.includes('='))
+        .map((l) => l.slice(0, l.indexOf('='))),
+    );
+  const current = fs.readFileSync(envFile, 'utf8');
+  const have = keys(current);
+  const missing = fs
+    .readFileSync(path.join(root, '.env.example'), 'utf8')
+    .split('\n')
+    .filter((l) => /^[A-Z0-9_]+=/.test(l) && !have.has(l.slice(0, l.indexOf('='))));
+  if (missing.length) {
+    fs.appendFileSync(
+      envFile,
+      `${current.endsWith('\n') ? '' : '\n'}\n# .env.example'dan eklendi (bootstrap)\n${missing.join('\n')}\n`,
+    );
+    console.log(
+      `✔ .env mevcut; eksik ${missing.length} değişken eklendi: ${missing.map((l) => l.split('=')[0]).join(', ')}`,
+    );
+  } else {
+    console.log('✔ .env mevcut ve güncel');
+  }
 }
 
 // 3. Bağımlılıklar, altyapı, derleme, migration, seed
