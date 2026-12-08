@@ -14,3 +14,4 @@ playwright-report/
 test-results/
 /site/
 .DS_Store
+next-env.d.ts
