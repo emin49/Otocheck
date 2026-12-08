@@ -32,6 +32,18 @@ export const serverEnvSchema = z
     SWAGGER_ENABLED: boolString(false),
     PUBLIC_LISTINGS_ENABLED: boolString(false),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+    // Kimlik doğrulama (docs/20 §3). Ed25519 özel anahtarı, PKCS#8 PEM'in base64 hâli.
+    // Yerel/test ortamında boş bırakılırsa süreç başında geçici anahtar üretilir.
+    JWT_PRIVATE_KEY: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined),
+    JWT_ISSUER: z.string().min(1).default('otocheck'),
+    COOKIE_SECURE: boolString(false),
+    // E-posta: smtp (Mailpit/gerçek sağlayıcı) veya memory (yalnızca test).
+    MAIL_TRANSPORT: z.enum(['smtp', 'memory']).default('smtp'),
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
+    MAIL_FROM: z.string().min(3).default('OTOCHECK <no-reply@otocheck.local>'),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENV === 'production') {
@@ -40,6 +52,27 @@ export const serverEnvSchema = z
           code: 'custom',
           path: ['SWAGGER_ENABLED'],
           message: 'Üretimde Swagger kapalı olmalı',
+        });
+      }
+      if (!env.JWT_PRIVATE_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['JWT_PRIVATE_KEY'],
+          message: 'Üretimde JWT imza anahtarı zorunlu',
+        });
+      }
+      if (!env.COOKIE_SECURE) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['COOKIE_SECURE'],
+          message: "Üretimde cookie'ler Secure olmalı",
+        });
+      }
+      if (env.MAIL_TRANSPORT !== 'smtp') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_TRANSPORT'],
+          message: 'Üretimde e-posta SMTP ile gönderilmeli',
         });
       }
       for (const key of ['S3_SECRET_ACCESS_KEY', 'DATABASE_URL'] as const) {

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/bootstrap.js';
+import { API_TEST_APP_URL } from './global-setup.js';
 
 /**
  * Yerel Docker servislerine (pnpm infra:up) karşı gerçek uygulamayı başlatır.
@@ -16,6 +17,9 @@ export function loadTestEnv(overrides: Record<string, string> = {}): void {
     LOG_LEVEL: 'silent',
     SWAGGER_ENABLED: 'false',
     S3_BUCKET: 'otocheck-test',
+    DATABASE_URL: API_TEST_APP_URL,
+    MAIL_TRANSPORT: 'memory',
+    JWT_PRIVATE_KEY: '',
     ...overrides,
   });
 }

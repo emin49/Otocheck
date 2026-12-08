@@ -13,3 +13,6 @@ export const Public = () => SetMetadata(IS_PUBLIC, true);
  */
 export const RequirePolicy = (...permissions: PermissionCode[]) =>
   SetMetadata(REQUIRED_POLICY, permissions);
+
+/** Oturum gerektirir, ek izin gerektirmez (docs/19'daki "oturum" yetkisi). */
+export const Authenticated = () => SetMetadata(REQUIRED_POLICY, [] as PermissionCode[]);

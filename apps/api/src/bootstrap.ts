@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { APP_ENV, type AppEnv } from './config/config.module.js';
@@ -15,6 +16,7 @@ export function configureApp(app: NestExpressApplication): INestApplication {
   app.disable('x-powered-by');
   app.setGlobalPrefix(API_PREFIX);
   app.useBodyParser('json', { limit: '1mb' });
+  app.use(cookieParser());
   // API yalnızca JSON döner; içerik politikası en kısıtlayıcı düzeyde.
   app.use(
     helmet({
@@ -31,7 +33,9 @@ export function configureApp(app: NestExpressApplication): INestApplication {
       app,
       new DocumentBuilder()
         .setTitle('OTOCHECK API')
-        .setDescription('Faz 3 iskeleti. Uç nokta kataloğu: docs/19-api-specification.md')
+        .setDescription(
+          'Kimlik doğrulama: httpOnly cookie + x-csrf-token (ADR-023). Uç nokta kataloğu: docs/19-api-specification.md',
+        )
         .setVersion('v1')
         .build(),
     );

@@ -37,6 +37,7 @@
 | 25 | [Mimari Karar Kayıtları (ADR)](25-architecture-decision-records.md) | ✅ ADR-001…014 kabul · 🆕 ADR-015…020 inceleme | Faz 1–2 |
 | 26 | [İzlenebilirlik Matrisi](26-traceability-matrix.md) | 🆕 Betikle üretilir (`tools/gen_traceability.py`) | Faz 2 |
 | 27 | [Faz 3 Raporu](27-phase-3-report.md) | ✅ Onaylandı | Faz 3 |
+| 28 | [Faz 4 İlerleme Raporu](28-phase-4-progress.md) | 🟡 Sürüyor | Faz 4 |
 
 ### Ekler (`appendix/`)
 | Dosya | İçerik |

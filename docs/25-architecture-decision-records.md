@@ -128,3 +128,15 @@
 - **Karar:** Tüm TypeScript paketleri `"type": "module"`, `module/moduleResolution: nodenext` (göreli importlarda `.js` uzantısı). Testler **Vitest 5** (API'de decorator metadata için `unplugin-swc`); HTTP testleri Supertest, E2E Playwright (değişmedi). Prisma istemcisi `prisma-client` üreticisiyle ESM olarak üretilir. ESLint 10 (flat config); `eslint-plugin-react` henüz ESLint 10'u peer olarak listelemiyor, çalıştığı doğrulandı ve `peerDependencyRules` ile izin verildi.
 - **Sonuçlar:** (+) Çerçevenin desteklediği yol; tek test çalıştırıcısı. (−) Doküman 22'deki "Jest" ifadeleri Vitest olarak güncellendi; Testcontainers yerine Faz 3'te Docker Compose servisleri kullanılıyor (CI'da da).
 
+
+## ADR-023 — Oturum taşıma: httpOnly cookie + CSRF double-submit
+- **Durum:** Kabul edildi (2026-12-08, Faz 4 / Dilim 1) — docs/20 §3 ve AC-011'in uygulama ayrıntısı; mimariyi değiştirmez
+- **Bağlam:** AC-011 access ve refresh token'ın httpOnly cookie ile taşınmasını istiyor. Web, API'ye aynı origin üzerinden erişiyor (ADR-020); cookie tabanlı kimlik doğrulama CSRF koruması gerektirir.
+- **Karar:**
+  - `otc_at` (access JWT, EdDSA, 15 dk, `Path=/`), `otc_rt` (opak refresh, 30 gün, `Path=/api/v1/auth`), ikisi de `HttpOnly; SameSite=Lax`, üretimde `Secure` (env şeması zorunlu kılar).
+  - CSRF: okunabilir `otc_csrf` cookie'si + `x-csrf-token` başlığı eşleşmeli; GET/HEAD/OPTIONS dışındaki tüm oturumlu isteklerde ve `/auth/refresh`, `/auth/logout`'ta denetlenir.
+  - Oturum kimliği = refresh **aile** kimliği (`sid`); rotasyonda değişmez. Çıkış/oturum sonlandırmada aile Redis'te 16 dk "iptal" işaretlenir → access token da anında reddedilir.
+  - Kullanılmış (rotasyona uğramış) refresh tekrar gelirse aile tamamen iptal edilir (AC-019).
+  - Kayıtta roller: INDIVIDUAL → INDIVIDUAL_BUYER + INDIVIDUAL_SELLER; CORPORATE → INDIVIDUAL_BUYER (galeri oluşturunca org üyeliği, Dilim 2).
+  - `JWT_PRIVATE_KEY` yerel/testte boşsa süreç başında geçici anahtar üretilir; üretimde zorunlu.
+- **Sonuçlar:** (+) Token'lar JS'e açık değil (XSS ile çalınamaz); tek origin sayesinde CORS gerekmez. (−) Tüm durum değiştiren istemci çağrıları CSRF başlığı eklemeli; mobil istemci (v2) için Bearer desteği ayrıca değerlendirilecek.

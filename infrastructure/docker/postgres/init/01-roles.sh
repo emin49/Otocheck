@@ -8,4 +8,5 @@ DO \$\$ BEGIN
   END IF;
 END \$\$;
 CREATE DATABASE otocheck_test OWNER ${POSTGRES_USER};
+CREATE DATABASE otocheck_api_test OWNER ${POSTGRES_USER};
 SQL

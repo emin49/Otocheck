@@ -1,28 +1,57 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { AUTH_COOKIES, type PermissionCode } from '@otocheck/shared';
+import { AuthzService } from '../../auth/authz.service.js';
+import { assertCsrf, readCookie } from '../../auth/cookies.js';
+import type { AuthedRequest } from '../../auth/request-user.js';
+import { TokenService } from '../../auth/token.service.js';
 import { AppException } from '../errors/app.exception.js';
 import { IS_PUBLIC, REQUIRED_POLICY } from './policy.decorators.js';
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 /**
- * Global yetkilendirme kapısı. Varsayılan: REDDET.
+ * Global kimlik + yetki kapısı (docs/20 §4.1, katman 1–2). Varsayılan: REDDET.
  * - @Public() → geçer.
- * - @RequirePolicy(...) → kimlik doğrulama gerekir. Faz 3'te kimlik doğrulama
- *   modülü henüz yok; bu yüzden tüm korumalı uçlar 401 döner (güvenli varsayılan).
- * - Dekoratörsüz uç → 403 (ayrıca uygulama açılışında PolicyAuditor engeller).
+ * - @Authenticated() / @RequirePolicy(...) → geçerli access cookie, açık oturum
+ *   ailesi, güncel tokenVersion, askıda olmayan hesap; durum değiştiren
+ *   isteklerde CSRF; istenen tüm platform izinleri.
+ * - Dekoratörsüz uç → 403 (ayrıca PolicyAuditor açılışı engeller).
+ * Organizasyon bağlamlı izinler ve kaynak politikaları servis katmanındadır.
  */
 @Injectable()
 export class PolicyGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly tokens: TokenService,
+    private readonly authz: AuthzService,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
 
-    const required = this.reflector.getAllAndOverride<string[]>(REQUIRED_POLICY, targets);
+    const required = this.reflector.getAllAndOverride<PermissionCode[]>(REQUIRED_POLICY, targets);
     if (!required) throw new AppException('FORBIDDEN');
 
-    // TODO(Faz 4 / E-01): AuthGuard oturumu doğrulayıp req.user'ı doldurduğunda
-    // izin kontrolü burada yapılacak.
-    throw new AppException('UNAUTHENTICATED');
+    const req = context.switchToHttp().getRequest<AuthedRequest>();
+    const token = readCookie(req, AUTH_COOKIES.access);
+    if (!token) throw new AppException('UNAUTHENTICATED');
+
+    const claims = await this.tokens.verifyAccess(token);
+    if (await this.authz.isFamilyRevoked(claims.sid)) throw new AppException('SESSION_REVOKED');
+
+    const snap = await this.authz.snapshot(claims.sub);
+    if (!snap || snap.status === 'DELETED') throw new AppException('UNAUTHENTICATED');
+    if (snap.tokenVersion !== claims.ver) throw new AppException('SESSION_REVOKED');
+    if (snap.status === 'SUSPENDED') throw new AppException('ACCOUNT_SUSPENDED');
+
+    if (!SAFE_METHODS.has(req.method)) assertCsrf(req);
+
+    const granted = new Set(snap.permissions);
+    if (required.some((p) => !granted.has(p))) throw new AppException('FORBIDDEN');
+
+    req.user = { ...snap, sessionFamilyId: claims.sid };
+    return true;
   }
 }
