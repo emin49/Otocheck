@@ -4,6 +4,6 @@
 useDefault = true
 
 [allowlist]
-description = "Yerel geliştirme yer tutucuları"
-regexes = ['''local_dev_[a-z_]*''']
+description = "Yerel geliştirme yer tutucuları ve test parolaları (test_only_pw_*)"
+regexes = ['''local_dev_[a-z_]*''', '''test_only_pw_[a-z_]*''']
 paths = ['''docs/''']

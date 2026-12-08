@@ -1,0 +1,5 @@
+# Yanlış pozitifler: 28f2efb'deki test parolaları (gerçek gizli bilgi değil; sonraki commit'te test_only_pw_* önekine taşındı).
+28f2efbf9912850e49806846a4b76649e2d95eb4:apps/api/test/integration/auth.integration.spec.ts:generic-api-key:214
+28f2efbf9912850e49806846a4b76649e2d95eb4:apps/api/test/integration/auth.integration.spec.ts:generic-api-key:218
+28f2efbf9912850e49806846a4b76649e2d95eb4:apps/api/test/integration/auth.integration.spec.ts:generic-api-key:233
+28f2efbf9912850e49806846a4b76649e2d95eb4:apps/api/test/integration/auth.integration.spec.ts:generic-api-key:395

@@ -15,7 +15,7 @@ let mail: MailService;
 let prisma: PrismaService;
 let seq = 0;
 
-const PASSWORD = 'Guclu-Parola-2026';
+const PASSWORD = 'test_only_pw_correct';
 
 function uniqueEmail(): string {
   seq += 1;
@@ -211,11 +211,11 @@ describe('Giriş (US-004)', () => {
     const { email } = await signedInUser();
     const wrong = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ email, password: 'Yanlis-Parola-123' })
+      .send({ email, password: 'test_only_pw_wrong' })
       .expect(401);
     const missing = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ email: uniqueEmail(), password: 'Yanlis-Parola-123' })
+      .send({ email: uniqueEmail(), password: 'test_only_pw_wrong' })
       .expect(401);
     expect(wrong.body.code).toBe('INVALID_CREDENTIALS');
     expect(missing.body.code).toBe('INVALID_CREDENTIALS');
@@ -230,7 +230,7 @@ describe('Giriş (US-004)', () => {
     await prisma.client.user.update({ where: { id: userId }, data: { failedLoginCount: 9 } });
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ email, password: 'Yanlis-Parola-123' })
+      .send({ email, password: 'test_only_pw_wrong' })
       .expect(401);
     const locked = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -392,7 +392,7 @@ describe('Parola sıfırlama (US-006)', () => {
     const { agent, csrf, email } = await signedInUser();
     await request(app.getHttpServer()).post('/api/v1/auth/password/forgot').send({ email });
     const token = tokenFrom(lastMailTo(email).text);
-    const newPassword = 'Yeni-Guclu-Parola-2026';
+    const newPassword = 'test_only_pw_new';
     await request(app.getHttpServer())
       .post('/api/v1/auth/password/reset')
       .send({ token, newPassword })
@@ -412,7 +412,7 @@ describe('Parola sıfırlama (US-006)', () => {
     // Token tek kullanımlık
     await request(app.getHttpServer())
       .post('/api/v1/auth/password/reset')
-      .send({ token, newPassword: 'Baska-Guclu-Parola-1' })
+      .send({ token, newPassword: 'test_only_pw_other' })
       .expect(400);
   });
 });
