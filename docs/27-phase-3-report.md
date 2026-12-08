@@ -12,7 +12,7 @@
 | Yerel ortam tek komutla ayağa kalkar | ✅ Uygulandı ve test edildi | `pnpm bootstrap` (altyapı + derleme + migration + seed), ardından `pnpm dev` |
 | Sağlık kontrolü | ✅ | `/api/v1/health/live`, `/ready` (DB, Redis, S3), `/info`; 503 ve sızıntısızlık test edildi |
 | Bir uçtan uca test geçer | ✅ | Playwright 4/4: web → API → DB/Redis/S3, aynı origin proxy, 404, güvenlik başlıkları, axe WCAG 2.2 AA |
-| CI tanımı yeşil | ⚠️ **Kısmi** | `.github/workflows/ci.yml` yazıldı ve tüm adımları yerelde aynı komutlarla geçti. **GitHub Actions'ta hiç koşmadı** (git remote yok, OQ-012); gitleaks adımı bu ortamda çalıştırılamadı (imaj indirme engelli) |
+| CI tanımı yeşil | ✅ | GitHub Actions `emin49/Otocheck` — 2026-12-08 koşusu 48160109598: kalite, entegrasyon, E2E ve güvenlik (gitleaks: sızıntı yok; audit: açık yok) işleri yeşil. İlk koşudaki format ve önbellek hataları `e8dc1f3` ile düzeltildi |
 
 ## 2. Tamamlanan işler
 | # | İş | Durum |

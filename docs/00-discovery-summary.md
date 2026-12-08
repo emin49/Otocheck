@@ -132,4 +132,4 @@ Açık sorular (OQ) onay sırasında yanıtlanmadı. Faz 2, ekibin önerdiği va
 | OQ-009 | Serbest mesajlaşma yok; işlem notları var | US-041 |
 | OQ-010 | Referans ekip varsayımı (2+1 geliştirici, 0,5 QA, 0,5 DevOps) | [24](24-product-roadmap.md) |
 | OQ-011 | Veri modeli Türkiye geneli; pilot şehir bir pazarlama kararı | — |
-| OQ-012 | **Hâlâ açık** — git deposu yok; çıktılar geçici ortamda | Kalıcılık riski |
+| OQ-012 | **Kapandı (2026-12-08)** — depo: `github.com/emin49/Otocheck` (`main`) | — |

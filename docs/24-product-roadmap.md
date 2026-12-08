@@ -44,7 +44,7 @@ gantt
 |---|---|
 | M0 — Keşif onayı ✅ 2026-12-08 | Bu doküman seti onaylandı (OQ'lar varsayılanlarla — [00 §9](00-discovery-summary.md)) |
 | M1 — Mimari onayı ✅ 2026-12-08 | 10–13, 15, 17, 19, 20, 22, 26 dokümanları ✅; Prisma şema taslağı ✅; ADR-015…020 kabul edildi |
-| M2 — Yürüyen iskelet ✅ 2026-12-08 | Web + API + DB + kuyruk + storage yerelde çalışıyor; health check; E2E (4 test); CI tanımlı — GitHub'da henüz koşmadı (OQ-012); ADR-004 Seçenek 1 ([27](27-phase-3-report.md)) |
+| M2 — Yürüyen iskelet ✅ 2026-12-08 | Web + API + DB + kuyruk + storage yerelde çalışıyor; health check; E2E (4 test); CI GitHub Actions'ta yeşil (`emin49/Otocheck`); ADR-004 Seçenek 1 ([27](27-phase-3-report.md)) |
 | M3 — Kimlik ve organizasyon | Kayıt/giriş/doğrulama/oturum/RBAC/org/çalışan; yetki testleri |
 | M4 — Pazar yeri | İlan sihirbazı, moderasyon, arama, favori, karşılaştırma |
 | M5 — İşlem çekirdeği | Teklif zinciri, işlem durum makinesi, kontrol listesi, zaman çizelgesi, belgeler |
