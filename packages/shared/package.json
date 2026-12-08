@@ -1,0 +1,36 @@
+{
+  "name": "@otocheck/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web ve API arasında paylaşılan sözleşmeler: hata kataloğu, durum makineleri, izinler, ortam şeması",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@otocheck/config": "workspace:*",
+    "@swc/core": "1.16.30",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

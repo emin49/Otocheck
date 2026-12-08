@@ -1,0 +1,53 @@
+/*
+ * OTOCHECK tasarım tokenları (docs/05 §UI). Tailwind 4 @theme ile yardımcı sınıflara açılır.
+ * Renk kontrastları WCAG 2.2 AA hedefiyle seçildi (metin ≥ 4.5:1).
+ */
+@import 'tailwindcss';
+
+@source './';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-navy-50: #eef3fa;
+  --color-navy-100: #d5e0f0;
+  --color-navy-600: #1d3d6b;
+  --color-navy-700: #142e54;
+  --color-navy-800: #0f2546;
+  --color-navy-900: #0b1f3a;
+
+  --color-turquoise-50: #e8f9fa;
+  --color-turquoise-100: #c6f0f3;
+  --color-turquoise-500: #14b8c4;
+  --color-turquoise-700: #0b6b73;
+
+  --color-background: #ffffff;
+  --color-foreground: #0b1f3a;
+  --color-muted: #f4f6f9;
+  --color-muted-foreground: #4a5568;
+  --color-border: #dde3eb;
+  --color-primary: #0b1f3a;
+  --color-primary-foreground: #ffffff;
+  --color-accent: #14b8c4;
+  --color-accent-foreground: #0b1f3a;
+  --color-success: #166534;
+  --color-success-soft: #e7f6ec;
+  --color-warning: #854d0e;
+  --color-warning-soft: #fdf6e3;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fdecec;
+  --color-ring: #14b8c4;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+@layer base {
+  html {
+    @apply bg-background text-foreground antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}

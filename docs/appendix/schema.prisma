@@ -1,0 +1,1631 @@
+// OTOCHECK — Prisma şema TASLAĞI (Faz 2)
+// Faz 3'te infrastructure/database/prisma/schema.prisma konumuna taşınacak ve ilk migration'a dönüşecek.
+// Prisma ile ifade edilemeyen kısıtlar (partial unique, CHECK, EXCLUDE, RLS, trigger) için bkz. docs/appendix/raw-sql-constraints.sql
+// Kurallar: UUIDv7 PK, timestamptz (UTC), Decimal(14,2) para, soft delete (deleted_at), snake_case tablo/kolon adları.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [citext, pg_trgm, unaccent, btree_gist]
+}
+
+// ───────────────────────────── ENUMS ─────────────────────────────
+
+enum AccountType {
+  INDIVIDUAL
+  CORPORATE
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum VerificationType {
+  EMAIL
+  PHONE
+  PASSWORD_RESET
+  EMAIL_CHANGE
+  PHONE_CHANGE
+}
+
+enum ConsentType {
+  KVKK_NOTICE
+  EXPLICIT_CONSENT
+  COMMERCIAL_MESSAGE
+  COOKIE
+  TERMS_OF_USE
+}
+
+enum OrganizationType {
+  DEALER
+  INSPECTION_PROVIDER
+}
+
+enum OrganizationVerificationStatus {
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum MemberRole {
+  ADMIN
+  EMPLOYEE
+}
+
+enum MemberStatus {
+  INVITED
+  ACTIVE
+  REMOVED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum BodyType {
+  SEDAN
+  HATCHBACK
+  STATION_WAGON
+  SUV
+  CROSSOVER
+  COUPE
+  CABRIO
+  MPV
+  PICKUP
+  VAN
+  OTHER
+}
+
+enum FuelType {
+  GASOLINE
+  DIESEL
+  LPG_GASOLINE
+  HYBRID
+  PLUGIN_HYBRID
+  ELECTRIC
+  OTHER
+}
+
+enum Transmission {
+  MANUAL
+  AUTOMATIC
+  SEMI_AUTOMATIC
+}
+
+enum Drivetrain {
+  FWD
+  RWD
+  AWD
+}
+
+enum VehicleCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  NEEDS_REPAIR
+}
+
+enum DamagePart {
+  FRONT_BUMPER
+  HOOD
+  ROOF
+  TRUNK_LID
+  REAR_BUMPER
+  FRONT_LEFT_FENDER
+  FRONT_RIGHT_FENDER
+  FRONT_LEFT_DOOR
+  FRONT_RIGHT_DOOR
+  REAR_LEFT_DOOR
+  REAR_RIGHT_DOOR
+  REAR_LEFT_FENDER
+  REAR_RIGHT_FENDER
+}
+
+enum DamageState {
+  ORIGINAL
+  LOCAL_PAINT
+  PAINTED
+  REPLACED
+}
+
+enum DataSource {
+  SELLER_DECLARED
+  INSPECTION_REPORT
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  RESERVED
+  SOLD
+  REJECTED
+  ARCHIVED
+}
+
+enum ImageStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum DocumentVisibility {
+  PUBLIC
+  PARTICIPANTS
+  PRIVATE
+}
+
+enum ValuationDataQuality {
+  LOW
+  MEDIUM
+  HIGH
+  INSUFFICIENT
+}
+
+enum PriceType {
+  LISTING_PRICE
+  DECLARED_TRANSACTION
+  DEMO
+}
+
+enum TransactionStatus {
+  DRAFT
+  NEGOTIATION
+  INSPECTION
+  DOCUMENT_CHECK
+  PAYMENT_PENDING
+  NOTARY_PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum ParticipantRole {
+  BUYER
+  SELLER
+  DEALER_REPRESENTATIVE
+  INSPECTOR
+  OBSERVER
+}
+
+enum Side {
+  BUY_SIDE
+  SELL_SIDE
+  NEUTRAL
+}
+
+enum OfferKind {
+  INITIAL
+  COUNTER
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COUNTERED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum EventVisibility {
+  ALL
+  BUY_SIDE
+  SELL_SIDE
+  INTERNAL
+}
+
+enum AppointmentStatus {
+  REQUESTED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum InspectionOverallResult {
+  PASS
+  PASS_WITH_NOTES
+  FAIL
+}
+
+enum InspectionCategory {
+  BODY
+  ENGINE
+  TRANSMISSION
+  CHASSIS
+  BRAKES
+  ELECTRICAL
+  INTERIOR
+  TIRES
+  OBD
+  TEST_DRIVE
+}
+
+enum InspectionItemResult {
+  OK
+  MINOR_ISSUE
+  MAJOR_ISSUE
+  NOT_CHECKED
+}
+
+enum ReportSource {
+  PROVIDER_UPLOADED
+  USER_UPLOADED
+}
+
+enum FeeCalcType {
+  FIXED
+  PERCENT
+  TIERED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  SECURE_PAYMENT_AT_NOTARY
+  OTHER
+}
+
+enum PaymentVerificationSource {
+  USER_DECLARED
+  PROVIDER_CONFIRMED
+}
+
+enum DocumentOwnerType {
+  USER
+  ORGANIZATION
+  LISTING
+  TRANSACTION
+  INSPECTION
+}
+
+enum DocumentCategory {
+  RUHSAT
+  KIMLIK
+  EKSPERTIZ_RAPORU
+  HASAR_KAYDI
+  SERVIS_KAYDI
+  SATIS_SOZLESMESI
+  YETKI_BELGESI
+  VERGI_LEVHASI
+  IMZA_SIRKULERI
+  PROFIL_GORSELI
+  DIGER
+}
+
+enum DocumentSensitivity {
+  PUBLIC
+  RESTRICTED
+  SENSITIVE
+}
+
+enum DocumentVerificationStatus {
+  UPLOADED
+  UNDER_REVIEW
+  VERIFIED_BY_PLATFORM
+  REJECTED
+  EXPIRED
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  REJECTED
+}
+
+enum DocumentAccessAction {
+  VIEW
+  DOWNLOAD
+  DENIED
+}
+
+enum ComplaintTargetType {
+  USER
+  LISTING
+  TRANSACTION
+  ORGANIZATION
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum DataSubjectRequestType {
+  ACCESS
+  RECTIFICATION
+  ERASURE
+  OBJECTION
+}
+
+enum DataSubjectRequestStatus {
+  RECEIVED
+  IN_REVIEW
+  COMPLETED
+  REJECTED
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+// ───────────────────────────── IDENTITY ─────────────────────────────
+
+model User {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  email            String      @db.Citext
+  phoneEncrypted   Bytes?      @map("phone_encrypted")
+  phoneHash        String?     @map("phone_hash")
+  passwordHash     String      @map("password_hash")
+  accountType      AccountType @map("account_type")
+  status           UserStatus  @default(PENDING_VERIFICATION)
+  tokenVersion     Int         @default(0) @map("token_version")
+  emailVerifiedAt  DateTime?   @map("email_verified_at") @db.Timestamptz(6)
+  phoneVerifiedAt  DateTime?   @map("phone_verified_at") @db.Timestamptz(6)
+  failedLoginCount Int         @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?   @map("locked_until") @db.Timestamptz(6)
+  suspendedAt      DateTime?   @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason String?     @map("suspension_reason")
+  lastLoginAt      DateTime?   @map("last_login_at") @db.Timestamptz(6)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?   @map("deleted_at") @db.Timestamptz(6)
+
+  profile                 UserProfile?
+  verifications           UserVerification[]
+  roles                   UserRole[]
+  sessions                UserSession[]
+  consents                Consent[]
+  memberships             OrganizationMember[]
+  ownedListings           Listing[]                @relation("ListingOwner")
+  favorites               Favorite[]
+  savedSearches           SavedSearch[]
+  valuations              Valuation[]
+  participations          TransactionParticipant[]
+  offersMade              Offer[]                  @relation("OfferMadeBy")
+  uploadedDocuments       Document[]               @relation("DocumentUploader")
+  documentAccessLogs      DocumentAccessLog[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  complaintsFiled         Complaint[]              @relation("ComplaintReporter")
+  complaintsAssigned      Complaint[]              @relation("ComplaintAssignee")
+  auditLogs               AuditLog[]
+  dataSubjectRequests     DataSubjectRequest[]
+  breakGlassGrants        BreakGlassGrant[]
+
+  @@index([phoneHash])
+  @@index([status])
+  @@map("users")
+}
+
+model UserProfile {
+  userId      String   @id @map("user_id") @db.Uuid
+  firstName   String   @map("first_name")
+  lastName    String   @map("last_name")
+  city        String?
+  district    String?
+  avatarDocId String?  @map("avatar_document_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("user_profiles")
+}
+
+model UserVerification {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  type       VerificationType
+  tokenHash  String           @map("token_hash")
+  target     String? // yeni e-posta / telefon hash'i (değişiklik akışları)
+  attempts   Int              @default(0)
+  expiresAt  DateTime         @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime?        @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([tokenHash])
+  @@index([userId, type])
+  @@map("user_verifications")
+}
+
+model Role {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  code        String           @unique // VISITOR, INDIVIDUAL_BUYER, ... SUPPORT_AGENT
+  name        String
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  code              String             @unique // listing.create, transaction.read.any ...
+  description       String
+  orgScoped         Boolean            @default(false) @map("org_scoped")
+  roles             RolePermission[]
+  memberPermissions MemberPermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id])
+  permission Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  grantedBy String?  @map("granted_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model UserSession {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  replacedById     String?   @map("replaced_by_id") @db.Uuid
+  userAgent        String?   @map("user_agent")
+  ip               String?   @db.Inet
+  lastUsedAt       DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokeReason     String?   @map("revoke_reason")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("user_sessions")
+}
+
+model ConsentDocument {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  type        ConsentType
+  version     String
+  contentHash String      @map("content_hash")
+  storageKey  String      @map("storage_key")
+  publishedAt DateTime    @map("published_at") @db.Timestamptz(6)
+  consents    Consent[]
+
+  @@unique([type, version])
+  @@map("consent_documents")
+}
+
+model Consent {
+  id                String      @id @default(uuid(7)) @db.Uuid
+  userId            String      @map("user_id") @db.Uuid
+  consentDocumentId String      @map("consent_document_id") @db.Uuid
+  type              ConsentType
+  granted           Boolean
+  decidedAt         DateTime    @default(now()) @map("decided_at") @db.Timestamptz(6)
+  ip                String?     @db.Inet
+  userAgent         String?     @map("user_agent")
+
+  user     User            @relation(fields: [userId], references: [id])
+  document ConsentDocument @relation(fields: [consentDocumentId], references: [id])
+
+  @@index([userId, type, decidedAt(sort: Desc)])
+  @@map("consents")
+}
+
+// ───────────────────────────── ORGANIZATIONS ─────────────────────────────
+
+model Organization {
+  id                 String                         @id @default(uuid(7)) @db.Uuid
+  type               OrganizationType
+  legalName          String                         @map("legal_name")
+  displayName        String                         @map("display_name")
+  slug               String                         @unique
+  taxNumberEncrypted Bytes                          @map("tax_number_encrypted")
+  taxNumberHash      String                         @unique @map("tax_number_hash")
+  taxOffice          String                         @map("tax_office")
+  mersisNumber       String?                        @map("mersis_number")
+  phone              String?
+  email              String?                        @db.Citext
+  city               String
+  district           String
+  addressLine        String                         @map("address_line")
+  description        String?
+  logoDocumentId     String?                        @map("logo_document_id") @db.Uuid
+  workingHours       Json?                          @map("working_hours")
+  verificationStatus OrganizationVerificationStatus @default(PENDING) @map("verification_status")
+  verifiedAt         DateTime?                      @map("verified_at") @db.Timestamptz(6)
+  eidsStatus         String?                        @map("eids_status") // LC-C06: yalnızca yetkili entegrasyonla dolar
+  createdAt          DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?                      @map("deleted_at") @db.Timestamptz(6)
+
+  members                OrganizationMember[]
+  invitations            OrganizationInvitation[]
+  verifications          OrganizationVerification[]
+  inspectionProfile      InspectionProviderProfile?
+  listings               Listing[]
+  participations         TransactionParticipant[]
+  inspectionAppointments InspectionAppointment[]
+  subscriptions          Subscription[]
+
+  @@index([type, verificationStatus])
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  memberRole     MemberRole   @map("member_role")
+  status         MemberStatus @default(ACTIVE)
+  title          String?
+  joinedAt       DateTime     @default(now()) @map("joined_at") @db.Timestamptz(6)
+  removedAt      DateTime?    @map("removed_at") @db.Timestamptz(6)
+
+  organization     Organization       @relation(fields: [organizationId], references: [id])
+  user             User               @relation(fields: [userId], references: [id])
+  permissions      MemberPermission[]
+  assignedListings Listing[]          @relation("ListingAssignee")
+  createdListings  Listing[]          @relation("ListingCreatorMember")
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model MemberPermission {
+  memberId     String @map("member_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  member     OrganizationMember @relation(fields: [memberId], references: [id])
+  permission Permission         @relation(fields: [permissionId], references: [id])
+
+  @@id([memberId, permissionId])
+  @@map("member_permissions")
+}
+
+model OrganizationInvitation {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  email           String           @db.Citext
+  memberRole      MemberRole       @map("member_role")
+  permissionCodes String[]         @map("permission_codes")
+  tokenHash       String           @unique @map("token_hash")
+  status          InvitationStatus @default(PENDING)
+  invitedBy       String           @map("invited_by") @db.Uuid
+  expiresAt       DateTime         @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status])
+  @@map("organization_invitations")
+}
+
+model OrganizationVerification {
+  id             String                         @id @default(uuid(7)) @db.Uuid
+  organizationId String                         @map("organization_id") @db.Uuid
+  status         OrganizationVerificationStatus
+  reviewerUserId String?                        @map("reviewer_user_id") @db.Uuid
+  note           String?
+  createdAt      DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("organization_verifications")
+}
+
+model InspectionProviderProfile {
+  organizationId     String   @id @map("organization_id") @db.Uuid
+  branches           Json // [{name, city, district, address, phone}]
+  serviceCities      String[] @map("service_cities")
+  certificationNotes String?  @map("certification_notes") // LC-06: belge kontrol notu
+  isActive           Boolean  @default(true) @map("is_active")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("inspection_provider_profiles")
+}
+
+// ───────────────────────────── CATALOG ─────────────────────────────
+
+model Brand {
+  id       String         @id @default(uuid(7)) @db.Uuid
+  name     String         @unique
+  slug     String         @unique
+  isActive Boolean        @default(true) @map("is_active")
+  isDemo   Boolean        @default(false) @map("is_demo")
+  models   VehicleModel[]
+
+  @@map("brands")
+}
+
+model VehicleModel {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  brandId  String   @map("brand_id") @db.Uuid
+  name     String
+  slug     String
+  bodyType BodyType @map("body_type")
+  isActive Boolean  @default(true) @map("is_active")
+  isDemo   Boolean  @default(false) @map("is_demo")
+
+  brand Brand  @relation(fields: [brandId], references: [id])
+  trims Trim[]
+
+  @@unique([brandId, slug])
+  @@map("models")
+}
+
+model Trim {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  modelId      String       @map("model_id") @db.Uuid
+  name         String
+  yearFrom     Int          @map("year_from")
+  yearTo       Int?         @map("year_to")
+  fuelType     FuelType     @map("fuel_type")
+  transmission Transmission
+  engineCc     Int?         @map("engine_cc")
+  powerHp      Int?         @map("power_hp")
+  drivetrain   Drivetrain?
+  isActive     Boolean      @default(true) @map("is_active")
+  isDemo       Boolean      @default(false) @map("is_demo")
+
+  model    VehicleModel @relation(fields: [modelId], references: [id])
+  vehicles Vehicle[]
+
+  @@index([modelId, yearFrom])
+  @@map("trims")
+}
+
+model Feature {
+  id       String           @id @default(uuid(7)) @db.Uuid
+  code     String           @unique
+  name     String
+  category String // SAFETY, COMFORT, MULTIMEDIA, EXTERIOR ...
+  isActive Boolean          @default(true) @map("is_active")
+  vehicles VehicleFeature[]
+
+  @@map("features")
+}
+
+model CatalogRequest {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  requestedBy String    @map("requested_by") @db.Uuid
+  payload     Json
+  status      String    @default("OPEN")
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("catalog_requests")
+}
+
+// ───────────────────────────── VEHICLES & MARKETPLACE ─────────────────────────────
+
+model Vehicle {
+  id                         String            @id @default(uuid(7)) @db.Uuid
+  trimId                     String?           @map("trim_id") @db.Uuid
+  modelYear                  Int               @map("model_year")
+  mileageKm                  Int               @map("mileage_km")
+  fuelType                   FuelType          @map("fuel_type")
+  transmission               Transmission
+  bodyType                   BodyType          @map("body_type")
+  drivetrain                 Drivetrain?
+  engineCc                   Int?              @map("engine_cc")
+  powerHp                    Int?              @map("power_hp")
+  color                      String?
+  condition                  VehicleCondition?
+  vinEncrypted               Bytes?            @map("vin_encrypted")
+  vinHash                    String?           @map("vin_hash")
+  plateEncrypted             Bytes?            @map("plate_encrypted")
+  plateHash                  String?           @map("plate_hash")
+  declaredDamageRecordAmount Decimal?          @map("declared_damage_record_amount") @db.Decimal(14, 2) // kullanıcı beyanı
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                  DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  trim         Trim?            @relation(fields: [trimId], references: [id])
+  features     VehicleFeature[]
+  damages      VehicleDamage[]
+  listings     Listing[]
+  transactions Transaction[]
+
+  @@index([vinHash])
+  @@index([plateHash])
+  @@map("vehicles")
+}
+
+model VehicleFeature {
+  vehicleId String @map("vehicle_id") @db.Uuid
+  featureId String @map("feature_id") @db.Uuid
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+  feature Feature @relation(fields: [featureId], references: [id])
+
+  @@id([vehicleId, featureId])
+  @@index([featureId])
+  @@map("vehicle_features")
+}
+
+model VehicleDamage {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  vehicleId          String      @map("vehicle_id") @db.Uuid
+  part               DamagePart
+  state              DamageState
+  note               String?
+  source             DataSource
+  inspectionReportId String?     @map("inspection_report_id") @db.Uuid
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+
+  @@unique([vehicleId, part, source, inspectionReportId])
+  @@map("vehicle_damages")
+}
+
+model Listing {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  vehicleId          String        @map("vehicle_id") @db.Uuid
+  ownerUserId        String        @map("owner_user_id") @db.Uuid
+  organizationId     String?       @map("organization_id") @db.Uuid
+  createdByMemberId  String?       @map("created_by_member_id") @db.Uuid
+  assignedMemberId   String?       @map("assigned_member_id") @db.Uuid
+  status             ListingStatus @default(DRAFT)
+  title              String?
+  description        String?
+  price              Decimal?      @db.Decimal(14, 2)
+  currency           String        @default("TRY") @db.Char(3)
+  city               String?
+  district           String?
+  wizardStep         Int           @default(1) @map("wizard_step")
+  riskFlags          String[]      @default([]) @map("risk_flags") // DUPLICATE_VIN, PRICE_ANOMALY, ...
+  hiddenBySuspension Boolean       @default(false) @map("hidden_by_suspension")
+  viewCount          Int           @default(0) @map("view_count")
+  favoriteCount      Int           @default(0) @map("favorite_count")
+  isDemo             Boolean       @default(false) @map("is_demo")
+  version            Int           @default(1)
+  submittedAt        DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  publishedAt        DateTime?     @map("published_at") @db.Timestamptz(6)
+  expiresAt          DateTime?     @map("expires_at") @db.Timestamptz(6)
+  soldAt             DateTime?     @map("sold_at") @db.Timestamptz(6)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  vehicle         Vehicle                @relation(fields: [vehicleId], references: [id])
+  owner           User                   @relation("ListingOwner", fields: [ownerUserId], references: [id])
+  organization    Organization?          @relation(fields: [organizationId], references: [id])
+  createdByMember OrganizationMember?    @relation("ListingCreatorMember", fields: [createdByMemberId], references: [id])
+  assignedMember  OrganizationMember?    @relation("ListingAssignee", fields: [assignedMemberId], references: [id])
+  images          ListingImage[]
+  documents       ListingDocument[]
+  statusHistory   ListingStatusHistory[]
+  priceHistory    ListingPriceHistory[]
+  favorites       Favorite[]
+  comparables     ComparableListing[]
+  transactions    Transaction[]
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([status, price])
+  @@index([status, city])
+  @@index([organizationId, status])
+  @@index([ownerUserId, status])
+  @@map("listings")
+}
+
+model ListingImage {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  listingId  String      @map("listing_id") @db.Uuid
+  storageKey String      @map("storage_key")
+  variants   Json? // {thumb, card, large} anahtarları
+  sortOrder  Int         @map("sort_order")
+  isCover    Boolean     @default(false) @map("is_cover")
+  status     ImageStatus @default(UPLOADED)
+  width      Int?
+  height     Int?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  listing Listing @relation(fields: [listingId], references: [id])
+
+  @@index([listingId, sortOrder])
+  @@map("listing_images")
+}
+
+model ListingDocument {
+  listingId  String             @map("listing_id") @db.Uuid
+  documentId String             @map("document_id") @db.Uuid
+  visibility DocumentVisibility @default(PARTICIPANTS)
+
+  listing  Listing  @relation(fields: [listingId], references: [id])
+  document Document @relation(fields: [documentId], references: [id])
+
+  @@id([listingId, documentId])
+  @@map("listing_documents")
+}
+
+model ListingStatusHistory {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  listingId   String         @map("listing_id") @db.Uuid
+  fromStatus  ListingStatus? @map("from_status")
+  toStatus    ListingStatus  @map("to_status")
+  actorUserId String?        @map("actor_user_id") @db.Uuid // null = sistem
+  reason      String?
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  listing Listing @relation(fields: [listingId], references: [id])
+
+  @@index([listingId, createdAt])
+  @@map("listing_status_history")
+}
+
+model ListingPriceHistory {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  listingId   String   @map("listing_id") @db.Uuid
+  oldPrice    Decimal? @map("old_price") @db.Decimal(14, 2)
+  newPrice    Decimal  @map("new_price") @db.Decimal(14, 2)
+  actorUserId String   @map("actor_user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  listing Listing @relation(fields: [listingId], references: [id])
+
+  @@index([listingId, createdAt])
+  @@map("listing_price_history")
+}
+
+model Favorite {
+  userId    String   @map("user_id") @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User    @relation(fields: [userId], references: [id])
+  listing Listing @relation(fields: [listingId], references: [id])
+
+  @@id([userId, listingId])
+  @@index([listingId])
+  @@map("favorites")
+}
+
+model SavedSearch {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  name          String
+  filters       Json
+  alertsEnabled Boolean  @default(false) @map("alerts_enabled")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("saved_searches")
+}
+
+// ───────────────────────────── VALUATION ─────────────────────────────
+
+model Valuation {
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  userId                String?              @map("user_id") @db.Uuid
+  accessTokenHash       String?              @map("access_token_hash") // anonim sonuç erişimi
+  input                 Json
+  estimatedMin          Decimal?             @map("estimated_min") @db.Decimal(14, 2)
+  estimatedAvg          Decimal?             @map("estimated_avg") @db.Decimal(14, 2)
+  estimatedMax          Decimal?             @map("estimated_max") @db.Decimal(14, 2)
+  currency              String               @default("TRY") @db.Char(3)
+  dataQuality           ValuationDataQuality @map("data_quality")
+  sampleSize            Int                  @map("sample_size")
+  sourceBreakdown       Json                 @map("source_breakdown")
+  algorithmVersion      String               @map("algorithm_version")
+  coefficientSetVersion String               @map("coefficient_set_version")
+  isDemo                Boolean              @default(false) @map("is_demo")
+  valuedAt              DateTime             @default(now()) @map("valued_at") @db.Timestamptz(6)
+
+  user        User?               @relation(fields: [userId], references: [id])
+  comparables ComparableListing[]
+  factors     ValuationFactor[]
+
+  @@index([userId, valuedAt(sort: Desc)])
+  @@map("valuations")
+}
+
+model ComparableListing {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  valuationId     String    @map("valuation_id") @db.Uuid
+  listingId       String?   @map("listing_id") @db.Uuid
+  snapshot        Json
+  priceType       PriceType @map("price_type")
+  price           Decimal   @db.Decimal(14, 2)
+  similarityScore Decimal   @map("similarity_score") @db.Decimal(5, 4)
+
+  valuation Valuation @relation(fields: [valuationId], references: [id])
+  listing   Listing?  @relation(fields: [listingId], references: [id])
+
+  @@index([valuationId])
+  @@map("comparable_listings")
+}
+
+model ValuationFactor {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  valuationId   String  @map("valuation_id") @db.Uuid
+  factorCode    String  @map("factor_code")
+  impactPercent Decimal @map("impact_percent") @db.Decimal(6, 2)
+  explanation   String
+
+  valuation Valuation @relation(fields: [valuationId], references: [id])
+
+  @@index([valuationId])
+  @@map("valuation_factors")
+}
+
+// ───────────────────────────── TRANSACTIONS ─────────────────────────────
+
+model Transaction {
+  id                   String            @id @default(uuid(7)) @db.Uuid
+  referenceCode        String            @unique @map("reference_code") // OTC-2026-000123
+  listingId            String?           @map("listing_id") @db.Uuid
+  vehicleId            String            @map("vehicle_id") @db.Uuid
+  status               TransactionStatus
+  buyerUserId          String?           @map("buyer_user_id") @db.Uuid // denormalize: BR-013 partial unique
+  sellerUserId         String?           @map("seller_user_id") @db.Uuid
+  sellerOrganizationId String?           @map("seller_organization_id") @db.Uuid
+  assignedMemberId     String?           @map("assigned_member_id") @db.Uuid
+  agreedPrice          Decimal?          @map("agreed_price") @db.Decimal(14, 2)
+  currency             String            @default("TRY") @db.Char(3)
+  acceptedOfferId      String?           @unique @map("accepted_offer_id") @db.Uuid
+  inspectionWaived     Boolean           @default(false) @map("inspection_waived")
+  needsAdminReview     Boolean           @default(false) @map("needs_admin_review")
+  version              Int               @default(1)
+  lastActivityAt       DateTime          @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  completedAt          DateTime?         @map("completed_at") @db.Timestamptz(6)
+  cancelledAt          DateTime?         @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason         String?           @map("cancel_reason")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  listing          Listing?                   @relation(fields: [listingId], references: [id])
+  vehicle          Vehicle                    @relation(fields: [vehicleId], references: [id])
+  acceptedOffer    Offer?                     @relation("AcceptedOffer", fields: [acceptedOfferId], references: [id])
+  participants     TransactionParticipant[]
+  invitations      TransactionInvitation[]
+  offers           Offer[]                    @relation("TransactionOffers")
+  statusHistory    TransactionStatusHistory[]
+  events           TransactionEvent[]
+  notes            TransactionNote[]
+  checklistItems   TransactionChecklistItem[]
+  appointments     InspectionAppointment[]
+  costs            TransactionCost[]
+  paymentRecords   PaymentRecord[]
+  breakGlassGrants BreakGlassGrant[]
+  conversation     Conversation?
+
+  @@index([listingId, status])
+  @@index([buyerUserId, status])
+  @@index([sellerUserId, status])
+  @@index([sellerOrganizationId, status])
+  @@index([status, lastActivityAt])
+  @@map("transactions")
+}
+
+model TransactionParticipant {
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  transactionId         String          @map("transaction_id") @db.Uuid
+  userId                String          @map("user_id") @db.Uuid
+  organizationId        String?         @map("organization_id") @db.Uuid
+  role                  ParticipantRole
+  side                  Side
+  joinedAt              DateTime        @default(now()) @map("joined_at") @db.Timestamptz(6)
+  leftAt                DateTime?       @map("left_at") @db.Timestamptz(6)
+  completionConfirmedAt DateTime?       @map("completion_confirmed_at") @db.Timestamptz(6)
+
+  transaction  Transaction   @relation(fields: [transactionId], references: [id])
+  user         User          @relation(fields: [userId], references: [id])
+  organization Organization? @relation(fields: [organizationId], references: [id])
+
+  @@unique([transactionId, userId, role])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("transaction_participants")
+}
+
+model TransactionInvitation {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  transactionId String           @map("transaction_id") @db.Uuid
+  contactHash   String           @map("contact_hash") // e-posta/telefon blind index
+  role          ParticipantRole
+  tokenHash     String           @unique @map("token_hash")
+  status        InvitationStatus @default(PENDING)
+  invitedBy     String           @map("invited_by") @db.Uuid
+  expiresAt     DateTime         @map("expires_at") @db.Timestamptz(6)
+  acceptedAt    DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+
+  @@index([transactionId])
+  @@map("transaction_invitations")
+}
+
+model Offer {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  transactionId String      @map("transaction_id") @db.Uuid
+  parentOfferId String?     @map("parent_offer_id") @db.Uuid
+  kind          OfferKind
+  madeByUserId  String      @map("made_by_user_id") @db.Uuid
+  madeBySide    Side        @map("made_by_side")
+  amount        Decimal     @db.Decimal(14, 2)
+  currency      String      @default("TRY") @db.Char(3)
+  status        OfferStatus @default(PENDING)
+  message       String?
+  expiresAt     DateTime    @map("expires_at") @db.Timestamptz(6)
+  respondedAt   DateTime?   @map("responded_at") @db.Timestamptz(6)
+  respondedBy   String?     @map("responded_by") @db.Uuid
+  version       Int         @default(1)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction           Transaction  @relation("TransactionOffers", fields: [transactionId], references: [id])
+  parent                Offer?       @relation("OfferChain", fields: [parentOfferId], references: [id])
+  counters              Offer[]      @relation("OfferChain")
+  madeBy                User         @relation("OfferMadeBy", fields: [madeByUserId], references: [id])
+  acceptedInTransaction Transaction? @relation("AcceptedOffer")
+
+  @@index([transactionId, createdAt])
+  @@index([status, expiresAt])
+  @@map("offers")
+}
+
+model TransactionStatusHistory {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  transactionId String             @map("transaction_id") @db.Uuid
+  fromStatus    TransactionStatus? @map("from_status")
+  toStatus      TransactionStatus  @map("to_status")
+  actorUserId   String?            @map("actor_user_id") @db.Uuid // null = sistem
+  reason        String?
+  eventId       String?            @unique @map("event_id") @db.Uuid
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction       @relation(fields: [transactionId], references: [id])
+  event       TransactionEvent? @relation(fields: [eventId], references: [id])
+
+  @@index([transactionId, createdAt])
+  @@map("transaction_status_history")
+}
+
+model TransactionEvent {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  transactionId String          @map("transaction_id") @db.Uuid
+  type          String // OFFER_CREATED, STATUS_CHANGED, DOCUMENT_ADDED, NOTE_ADDED ...
+  actorUserId   String?         @map("actor_user_id") @db.Uuid
+  payload       Json
+  visibility    EventVisibility @default(ALL)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction  Transaction               @relation(fields: [transactionId], references: [id])
+  statusChange TransactionStatusHistory?
+
+  @@index([transactionId, createdAt])
+  @@map("transaction_events")
+}
+
+model TransactionNote {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  transactionId String          @map("transaction_id") @db.Uuid
+  authorUserId  String          @map("author_user_id") @db.Uuid
+  authorSide    Side            @map("author_side")
+  visibility    EventVisibility // ALL veya yazarın tarafı
+  body          String
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+
+  @@index([transactionId, createdAt])
+  @@map("transaction_notes")
+}
+
+model ChecklistTemplate {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  stage       TransactionStatus
+  code        String
+  label       String
+  description String?
+  required    Boolean           @default(true)
+  responsible Side
+  sortOrder   Int               @map("sort_order")
+  isActive    Boolean           @default(true) @map("is_active")
+  version     Int               @default(1)
+
+  items TransactionChecklistItem[]
+
+  @@unique([stage, code, version])
+  @@map("checklist_templates")
+}
+
+model TransactionChecklistItem {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  transactionId String            @map("transaction_id") @db.Uuid
+  templateId    String            @map("template_id") @db.Uuid
+  stage         TransactionStatus
+  code          String
+  required      Boolean
+  responsible   Side
+  completedBy   String?           @map("completed_by") @db.Uuid
+  completedAt   DateTime?         @map("completed_at") @db.Timestamptz(6)
+  note          String?
+
+  transaction Transaction       @relation(fields: [transactionId], references: [id])
+  template    ChecklistTemplate @relation(fields: [templateId], references: [id])
+
+  @@unique([transactionId, stage, code])
+  @@map("transaction_checklist_items")
+}
+
+model BreakGlassGrant {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  transactionId String   @map("transaction_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  justification String
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@index([userId, transactionId, expiresAt])
+  @@map("break_glass_grants")
+}
+
+// ───────────────────────────── INSPECTION ─────────────────────────────
+
+model InspectionAppointment {
+  id                     String            @id @default(uuid(7)) @db.Uuid
+  transactionId          String            @map("transaction_id") @db.Uuid
+  providerOrganizationId String?           @map("provider_organization_id") @db.Uuid
+  providerNameFreeText   String?           @map("provider_name_free_text")
+  branchName             String?           @map("branch_name")
+  scheduledAt            DateTime          @map("scheduled_at") @db.Timestamptz(6)
+  status                 AppointmentStatus @default(SCHEDULED)
+  createdBy              String            @map("created_by") @db.Uuid
+  reminder24SentAt       DateTime?         @map("reminder_24_sent_at") @db.Timestamptz(6)
+  reminder2SentAt        DateTime?         @map("reminder_2_sent_at") @db.Timestamptz(6)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transaction Transaction       @relation(fields: [transactionId], references: [id])
+  provider    Organization?     @relation(fields: [providerOrganizationId], references: [id])
+  report      InspectionReport?
+
+  @@index([transactionId])
+  @@index([status, scheduledAt])
+  @@map("inspection_appointments")
+}
+
+model InspectionReport {
+  id            String                  @id @default(uuid(7)) @db.Uuid
+  appointmentId String                  @unique @map("appointment_id") @db.Uuid
+  documentId    String                  @map("document_id") @db.Uuid
+  overallResult InspectionOverallResult @map("overall_result")
+  summary       String?
+  source        ReportSource
+  uploadedBy    String                  @map("uploaded_by") @db.Uuid
+  reportDate    DateTime?               @map("report_date") @db.Date
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  appointment InspectionAppointment @relation(fields: [appointmentId], references: [id])
+  document    Document              @relation(fields: [documentId], references: [id])
+  items       InspectionItem[]
+
+  @@map("inspection_reports")
+}
+
+model InspectionItem {
+  id       String               @id @default(uuid(7)) @db.Uuid
+  reportId String               @map("report_id") @db.Uuid
+  category InspectionCategory
+  itemCode String               @map("item_code")
+  result   InspectionItemResult
+  note     String?
+
+  report InspectionReport @relation(fields: [reportId], references: [id])
+
+  @@unique([reportId, category, itemCode])
+  @@map("inspection_items")
+}
+
+// ───────────────────────────── COSTS & PAYMENTS ─────────────────────────────
+
+model FeeSchedule {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  code            String // NOTARY_SALE_FEE, INSPECTION_ESTIMATE ...
+  name            String
+  validFrom       DateTime  @map("valid_from") @db.Date
+  validTo         DateTime? @map("valid_to") @db.Date
+  sourceReference String    @map("source_reference") // LC-C12: zorunlu kaynak
+  createdBy       String    @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  items FeeItem[]
+  costs TransactionCost[]
+
+  @@index([code, validFrom])
+  @@map("fee_schedules")
+}
+
+model FeeItem {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  feeScheduleId String      @map("fee_schedule_id") @db.Uuid
+  label         String
+  calcType      FeeCalcType @map("calc_type")
+  parameters    Json // FIXED: {amount}; PERCENT: {rate, min?, max?}; TIERED: {tiers:[{upTo, amount|rate}]}
+  appliesTo     Json?       @map("applies_to") // {vehicleTypes:[], transactionTypes:[]}
+
+  feeSchedule FeeSchedule @relation(fields: [feeScheduleId], references: [id])
+
+  @@map("fee_items")
+}
+
+model TransactionCost {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  transactionId    String   @map("transaction_id") @db.Uuid
+  feeScheduleId    String?  @map("fee_schedule_id") @db.Uuid
+  scheduleSnapshot Json     @map("schedule_snapshot") // BR-023: kullanılan tarife sürümleri
+  breakdown        Json
+  totalEstimated   Decimal  @map("total_estimated") @db.Decimal(14, 2)
+  calculatedBy     String   @map("calculated_by") @db.Uuid
+  calculatedAt     DateTime @default(now()) @map("calculated_at") @db.Timestamptz(6)
+
+  transaction Transaction  @relation(fields: [transactionId], references: [id])
+  feeSchedule FeeSchedule? @relation(fields: [feeScheduleId], references: [id])
+
+  @@index([transactionId, calculatedAt(sort: Desc)])
+  @@map("transaction_costs")
+}
+
+model PaymentRecord {
+  id                 String                    @id @default(uuid(7)) @db.Uuid
+  transactionId      String                    @map("transaction_id") @db.Uuid
+  amount             Decimal                   @db.Decimal(14, 2)
+  currency           String                    @default("TRY") @db.Char(3)
+  method             PaymentMethod
+  verificationSource PaymentVerificationSource @map("verification_source")
+  declaredBy         String?                   @map("declared_by") @db.Uuid
+  provider           String?
+  providerReference  String?                   @map("provider_reference")
+  note               String?
+  declaredAt         DateTime                  @default(now()) @map("declared_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+
+  @@index([transactionId])
+  @@map("payment_records")
+}
+
+// ───────────────────────────── DOCUMENTS ─────────────────────────────
+
+model Document {
+  id                 String                     @id @default(uuid(7)) @db.Uuid
+  ownerType          DocumentOwnerType          @map("owner_type")
+  ownerId            String                     @map("owner_id") @db.Uuid // polimorfik: bkz. ADR-018
+  uploadedById       String                     @map("uploaded_by") @db.Uuid
+  category           DocumentCategory
+  sensitivity        DocumentSensitivity
+  title              String?
+  verificationStatus DocumentVerificationStatus @default(UPLOADED) @map("verification_status")
+  verificationNote   String?                    @map("verification_note")
+  verifiedBy         String?                    @map("verified_by") @db.Uuid
+  expiresOn          DateTime?                  @map("expires_on") @db.Date
+  currentVersionId   String?                    @unique @map("current_version_id") @db.Uuid
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?                  @map("deleted_at") @db.Timestamptz(6)
+
+  uploadedBy        User               @relation("DocumentUploader", fields: [uploadedById], references: [id])
+  currentVersion    DocumentVersion?   @relation("CurrentVersion", fields: [currentVersionId], references: [id])
+  versions          DocumentVersion[]  @relation("DocumentVersions")
+  shares            DocumentShare[]
+  listingLinks      ListingDocument[]
+  inspectionReports InspectionReport[]
+
+  @@index([ownerType, ownerId])
+  @@index([uploadedById])
+  @@index([verificationStatus])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  documentId   String     @map("document_id") @db.Uuid
+  versionNo    Int        @map("version_no")
+  storageKey   String     @map("storage_key")
+  fileName     String     @map("file_name")
+  mimeType     String     @map("mime_type")
+  sizeBytes    BigInt     @map("size_bytes")
+  sha256       String
+  scanStatus   ScanStatus @default(PENDING) @map("scan_status")
+  scannedAt    DateTime?  @map("scanned_at") @db.Timestamptz(6)
+  uploadedById String     @map("uploaded_by") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document   Document            @relation("DocumentVersions", fields: [documentId], references: [id])
+  currentOf  Document?           @relation("CurrentVersion")
+  accessLogs DocumentAccessLog[]
+
+  @@unique([documentId, versionNo])
+  @@map("document_versions")
+}
+
+model DocumentShare {
+  documentId    String   @map("document_id") @db.Uuid
+  participantId String   @map("participant_id") @db.Uuid // transaction_participants.id
+  grantedBy     String   @map("granted_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document Document @relation(fields: [documentId], references: [id])
+
+  @@id([documentId, participantId])
+  @@map("document_shares")
+}
+
+model DocumentAccessLog {
+  id                String               @id @default(uuid(7)) @db.Uuid
+  documentVersionId String               @map("document_version_id") @db.Uuid
+  userId            String?              @map("user_id") @db.Uuid
+  action            DocumentAccessAction
+  justification     String? // break-glass
+  ip                String?              @db.Inet
+  userAgent         String?              @map("user_agent")
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id])
+  user            User?           @relation(fields: [userId], references: [id])
+
+  @@index([documentVersionId, createdAt(sort: Desc)])
+  @@map("document_access_logs")
+}
+
+// ───────────────────────────── COMMUNICATION ─────────────────────────────
+
+// v1.1: genel mesajlaşma (OQ-009). MVP'de UI yok; şema yer tutucu.
+model Conversation {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  transactionId String?  @unique @map("transaction_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+  messages    Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  senderUserId   String   @map("sender_user_id") @db.Uuid
+  body           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String
+  payload   Json
+  linkPath  String?   @map("link_path")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId    String              @map("user_id") @db.Uuid
+  eventType String              @map("event_type")
+  channel   NotificationChannel
+  enabled   Boolean
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([userId, eventType, channel])
+  @@map("notification_preferences")
+}
+
+// ───────────────────────────── PLATFORM ─────────────────────────────
+
+model Complaint {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  referenceCode  String              @unique @map("reference_code")
+  reporterUserId String              @map("reporter_user_id") @db.Uuid
+  targetType     ComplaintTargetType @map("target_type")
+  targetId       String              @map("target_id") @db.Uuid
+  category       String
+  description    String
+  status         ComplaintStatus     @default(OPEN)
+  assignedTo     String?             @map("assigned_to") @db.Uuid
+  resolutionNote String?             @map("resolution_note")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  resolvedAt     DateTime?           @map("resolved_at") @db.Timestamptz(6)
+
+  reporter User  @relation("ComplaintReporter", fields: [reporterUserId], references: [id])
+  assignee User? @relation("ComplaintAssignee", fields: [assignedTo], references: [id])
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("complaints")
+}
+
+model DataSubjectRequest {
+  id           String                   @id @default(uuid(7)) @db.Uuid
+  userId       String                   @map("user_id") @db.Uuid
+  type         DataSubjectRequestType
+  status       DataSubjectRequestStatus @default(RECEIVED)
+  details      String?
+  dueAt        DateTime                 @map("due_at") @db.Timestamptz(6)
+  handledBy    String?                  @map("handled_by") @db.Uuid
+  responseNote String?                  @map("response_note")
+  createdAt    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt  DateTime?                @map("completed_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([status, dueAt])
+  @@map("data_subject_requests")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  action        String
+  targetType    String?  @map("target_type")
+  targetId      String?  @map("target_id") @db.Uuid
+  before        Json?
+  after         Json?
+  justification String?
+  ip            String?  @db.Inet
+  userAgent     String?  @map("user_agent")
+  correlationId String?  @map("correlation_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorUserId], references: [id])
+
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model OutboxEvent {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  aggregateType String    @map("aggregate_type")
+  aggregateId   String    @map("aggregate_id") @db.Uuid
+  eventType     String    @map("event_type")
+  payload       Json
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  processedAt   DateTime? @map("processed_at") @db.Timestamptz(6)
+
+  @@index([processedAt, createdAt])
+  @@map("outbox_events")
+}
+
+model IdempotencyKey {
+  key            String   @id
+  userId         String   @map("user_id") @db.Uuid
+  requestHash    String   @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+model IntegrationLog {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  provider     String
+  operation    String
+  statusCode   Int?     @map("status_code")
+  durationMs   Int?     @map("duration_ms")
+  requestMeta  Json?    @map("request_meta") // kişisel veri maskeli
+  errorMessage String?  @map("error_message")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([provider, createdAt(sort: Desc)])
+  @@map("integration_logs")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  version   Int      @default(1)
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_settings")
+}
+
+// OQ-002 kararına kadar yalnızca şema; MVP'de UI yok.
+model Subscription {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  planCode       String             @map("plan_code")
+  status         SubscriptionStatus
+  startsAt       DateTime           @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime?          @map("ends_at") @db.Timestamptz(6)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  invoices     Invoice[]
+
+  @@index([organizationId, status])
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  subscriptionId String        @map("subscription_id") @db.Uuid
+  number         String?       @unique
+  amount         Decimal       @db.Decimal(14, 2)
+  currency       String        @default("TRY") @db.Char(3)
+  status         InvoiceStatus @default(DRAFT)
+  externalRef    String?       @map("external_ref") // e-fatura/e-arşiv sağlayıcı referansı
+  issuedAt       DateTime?     @map("issued_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@map("invoices")
+}

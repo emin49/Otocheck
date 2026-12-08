@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+  - infrastructure/database
+
+# pnpm 10: yalnızca listelenen bağımlılıkların kurulum betikleri çalışır (tedarik zinciri güvenliği — 20 §2)
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - '@swc/core'
+  - esbuild
+  - prisma
+  - sharp
+  - unrs-resolver

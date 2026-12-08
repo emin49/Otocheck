@@ -1,0 +1,5 @@
+{
+  "extends": "@otocheck/config/tsconfig/node.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "dist" },
+  "include": ["src", "seed"]
+}

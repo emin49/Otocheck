@@ -1,0 +1,130 @@
+# 25 — Mimari Karar Kayıtları (ADR)
+
+> Sürüm: v1.0 · Tarih: 2026-12-08
+> Durumlar: Önerildi → Kabul edildi / Reddedildi / Yerini aldı.
+> **Karar kaydı:** ADR-001…014, Faz 1 keşif çıktılarıyla birlikte ürün sahibi tarafından 2026-12-08'de onaylanmıştır. ADR-015…020 Faz 2'de eklenmiş olup bu fazın onayıyla kabul edilecektir.
+
+---
+
+## ADR-001 — Modüler monolit
+- **Durum:** Kabul edildi (2026-12-08)
+- **Bağlam:** Ekip küçük, domain henüz oturmamış, işlem bütünlüğü (teklif + işlem + ilan durumu) çoklu tabloda atomik olmalı.
+- **Karar:** Tek NestJS uygulaması; modül sınırları klasör ve NestJS modülü ile; modüller arası erişim yalnızca dışa açılan servisler ve domain olayları üzerinden. Aynı imajdan `api` ve `worker` süreçleri.
+- **Sonuçlar:** (+) Basit dağıtım, ACID transaction, düşük işletim maliyeti. (−) Modül sınır disiplini gerekir → ESLint `no-restricted-imports` / dependency-cruiser kuralları ile zorlanacak.
+- **Alternatifler:** Mikroservis (reddedildi: erken karmaşıklık, dağıtık transaction ihtiyacı).
+
+## ADR-002 — pnpm workspaces + Turborepo monorepo
+- **Durum:** Kabul edildi (2026-12-08)
+- **Karar:** `apps/web`, `apps/api`, `packages/{shared,config,ui}`; pnpm (hızlı, katı bağımlılık), Turborepo (görev önbelleği).
+- **Alternatifler:** Nx (daha güçlü ama daha ağır), npm workspaces (önbellek yok).
+
+## ADR-003 — Yetkilendirme: RBAC + organizasyon kapsamı + CASL politikaları
+- **Durum:** Kabul edildi (2026-12-08)
+- **Bağlam:** Roller tek başına yetmez; işlem erişimi katılımcılığa, ilan düzenleme sahipliğe, galeri erişimi üyeliğe ve izin setine bağlı.
+- **Karar:** İzin kodları DB'de (`permissions`), roller izin setleri; kaynak bazlı kurallar CASL `AbilityFactory` ile kod olarak; NestJS `PoliciesGuard` + servis içinde `ForbiddenError.from(ability).throwUnlessCan(...)`. Kurallar `packages/shared`'da tanımlanıp frontend'de UX için de kullanılabilir.
+- **Sonuçlar:** Tek bir yetki kaynağı; politika birim testleri zorunlu.
+
+## ADR-004 — Tenant izolasyonu: uygulama kapsamı + PostgreSQL RLS
+- **Durum:** Kabul edildi (2026-12-08). Faz 3 ölçümü sonrası ürün sahibi **Seçenek 1**'i onayladı: RLS tüm tenant tablolarında kalır; TC-PERF-006 kriteri "p95 artışı ≤ 10 ms ve NFR-001 korunur" olarak güncellendi (ölçüm: +5.7 ms → geçer). Tenant bağlamı istek başına tek transaction'da kurulur. Ayrıntı: [Ek D](appendix/rls-benchmark.md).
+- **Bağlam:** BR-008; tenant sızıntısı yüksek etkili risk (RSK-005).
+- **Karar:** (1) Repository katmanında zorunlu `organizationId` filtresi (Prisma client extension). (2) Derinlemesine savunma olarak tenant-kapsamlı tablolarda RLS; her istekte transaction içinde `SET LOCAL app.user_id / app.org_ids`. Uygulama DB rolü `BYPASSRLS` değildir; migration rolü ayrıdır.
+- **Sonuçlar:** (+) Kod hatasında bile veritabanı ikinci bariyer. (−) Prisma ile RLS kullanımı her sorgunun interactive transaction içinde çalışmasını gerektirir → performans etkisi ölçülecek. Faz 3'te prototip ve benchmark; sonuç kabul edilmezse RLS yalnızca en hassas tablolarda uygulanır (ADR güncellenir).
+- **Alternatifler:** Tenant başına şema/DB (reddedildi: işlemler çok taraflı, galeriler arası ortak veri var).
+
+## ADR-005 — Kendi kimlik doğrulama modülümüz
+- **Durum:** Kabul edildi (2026-12-08)
+- **Bağlam:** Mobil istemci, Türkçe e-posta/SMS akışları, telefon OTP, veri yerelliği (KVKK).
+- **Karar:** NestJS içinde: Argon2id, kısa ömürlü JWT access token, rotasyonlu opak refresh token (DB'de hash, aile bazlı yeniden kullanım tespiti), httpOnly cookie (web), güvenli depolama (mobil).
+- **Alternatifler:** Auth0/Clerk/Cognito (yurt dışı aktarım ve maliyet; Türkiye'ye özgü OTP akışı esnekliği), Keycloak (işletim yükü). Kurumsal SSO ihtiyacı doğarsa yeniden değerlendirilir.
+
+## ADR-006 — Arama MVP'de PostgreSQL ile
+- **Durum:** Kabul edildi (2026-12-08)
+- **Karar:** B-tree + kompozit indeksler, `pg_trgm` + `unaccent` (Türkçe karakter duyarsız), facet sayıları için Redis önbelleği. `SearchService` arayüzü arkasında; ileride OpenSearch/Meilisearch adaptörü eklenebilir.
+- **Tetikleyici:** p95 arama > 500 ms (NFR-003) veya ilan sayısı > 250.000 olduğunda yeniden değerlendirme.
+
+## ADR-007 — Bireysel hesapta alıcı/satıcı rolleri birlikte
+- **Durum:** Kabul edildi (2026-12-08)
+- **Bağlam:** Talimatta INDIVIDUAL_BUYER ve INDIVIDUAL_SELLER ayrı roller; gerçekte aynı kişi hem alır hem satar.
+- **Karar:** Roller ve izin kodları korunur; bireysel kayıtta her iki rol atanır, tek panel (`/app`). Bir işlemdeki alıcı/satıcı konumu `transaction_participants.role` ile belirlenir. Admin gerekirse bir rolü geri alabilir (ör. satış yasağı).
+- **Sonuç:** Basit UX, talimattaki rol listesiyle uyum.
+
+## ADR-008 — Teklifler her zaman bir işlem dosyasına bağlıdır
+- **Durum:** Kabul edildi (2026-12-08)
+- **Bağlam:** BR-004 "işlem veya ilan" diyor; iki ayrı teklif bağlamı iki ayrı durum makinesi ve tarihçe demek.
+- **Karar:** İlana verilen ilk teklif atomik olarak NEGOTIATION durumunda işlem oluşturur. Satıcı "Gelen teklifler" ekranında bunları ilan bazında görür.
+- **Sonuçlar:** (+) Tek pazarlık tarihçesi, BR-005 kolay. (−) Çok sayıda reddedilen teklif = çok sayıda CANCELLED işlem → listelerde "yalnızca pazarlık aşamasında kapanmış" filtreleri; raporlamada ayrım.
+
+## ADR-009 — Tek `offers` tablosu (counteroffers ayrı tablo değil)
+- **Durum:** Kabul edildi (2026-12-08)
+- **Karar:** `offers.kind` (INITIAL/COUNTER) + `parent_offer_id`. Kayıtlar değiştirilemez; durum alanı dışında güncelleme yok.
+- **Alternatif:** Ayrı `counteroffers` tablosu (reddedildi: aynı alanlar, tarihçe birleştirme karmaşıklığı).
+
+## ADR-010 — Transactional outbox ile domain olayları
+- **Durum:** Kabul edildi (2026-12-08)
+- **Bağlam:** Durum değişikliği gerçekleşip bildirim kaybolması veya tersi (bildirim gidip DB rollback) kabul edilemez.
+- **Karar:** Domain değişikliği + `outbox_events` aynı DB transaction'ı; worker periyodik/LISTEN-NOTIFY ile okuyup BullMQ'ya aktarır, `processed_at` işaretler. Tüketiciler idempotent.
+
+## ADR-011 — Paylaşılan Zod şemaları ve durum geçiş haritaları
+- **Durum:** Kabul edildi (2026-12-08)
+- **Karar:** DTO şemaları, enum'lar, `LISTING_TRANSITIONS`, `TRANSACTION_TRANSITIONS`, hata kodları `packages/shared`'da. Backend doğrulamanın tek otoritesidir; frontend aynı şemaları form doğrulaması için kullanır.
+
+## ADR-012 — Hassas alanlar için uygulama düzeyi şifreleme + blind index
+- **Durum:** Kabul edildi (2026-12-08)
+- **Karar:** Plaka, VIN, telefon, vergi no: AES-256-GCM (zarf şifreleme, anahtar KMS/secret manager), eşitlik araması için HMAC-SHA256 blind index. Loglarda maskeleme.
+- **Sonuç:** (−) Bu alanlarda kısmi/LIKE arama yapılamaz; admin aramaları tam eşleşme ile.
+
+## ADR-013 — Para ve zaman temsili
+- **Durum:** Kabul edildi (2026-12-08)
+- **Karar:** DB `numeric(14,2)`; TS tarafında `decimal.js` (Prisma Decimal); API'de string. Tüm zaman `timestamptz` UTC; gösterim Europe/Istanbul.
+
+## ADR-014 — UUIDv7 birincil anahtarlar
+- **Durum:** Kabul edildi (2026-12-08)
+- **Karar:** Talimattaki UUID gereksinimi UUIDv7 ile karşılanır (zaman sıralı → daha iyi indeks yerelliği). Uygulamada üretilir. Kullanıcıya gösterilen işlem referansı ayrı (`OTC-2026-000123`).
+
+---
+
+## ADR-015 — Herkese açık ilan yayını özellik bayrağı arkasında (Senaryo B)
+- **Durum:** Kabul edildi (2026-12-08, Faz 2 onayı)
+- **Bağlam:** OQ-001 (EİDS) yanıtlanmadı; RSK-001 kritik.
+- **Karar:** `PUBLIC_LISTINGS_ENABLED` bayrağı (`system_settings`). `false` iken arama ve ilan detayı yalnızca kimliği doğrulanmış pilot kullanıcılara/galerilere açıktır; galeri envanteri ve ilansız işlem akışı tam çalışır. Prod varsayılanı `false`; hukuki onayla açılır. Yerel/staging varsayılanı `true`.
+- **Sonuç:** Kod tabanı tek; lansman kararı koddan bağımsız.
+
+## ADR-016 — Hata formatı RFC 9457 + uygulama hata kodları
+- **Durum:** Kabul edildi (2026-12-08, Faz 2 onayı)
+- **Karar:** Tüm hata yanıtları Problem Details; istemciler `code` alanına göre davranır; kod kataloğu `packages/shared/errors` içinde tek kaynak ([19 §3](19-api-specification.md)).
+
+## ADR-017 — Dosyaların doğrudan object storage'a presigned URL ile yüklenmesi
+- **Durum:** Kabul edildi (2026-12-08, Faz 2 onayı)
+- **Bağlam:** Büyük dosyaların API sürecinden geçmesi bellek ve bant genişliği maliyeti doğurur.
+- **Karar:** API izin/limit kontrolü sonrası 5 dk geçerli presigned PUT (karantina öneki); worker tarama sonrası temiz öneke taşır ([20 §9](20-security-and-privacy.md)).
+- **Sonuç:** (−) İstemci iki adımlı akış yönetir; yarım kalan yüklemeler için 24 saatlik temizlik işi gerekir.
+
+## ADR-018 — Belgeler için polimorfik sahiplik + DB trigger bütünlüğü
+- **Durum:** Kabul edildi (2026-12-08, Faz 2 onayı)
+- **Alternatifler:** Her sahip tipi için ayrı ilişki tablosu (`user_documents`, `listing_documents`…) — tam FK, ama erişim politikası ve log altyapısı beş kez tekrarlanır.
+- **Karar:** `documents(owner_type, owner_id)` + ekleme/güncellemede sahibin varlığını doğrulayan trigger ([appendix/raw-sql-constraints.sql](appendix/raw-sql-constraints.sql)); sahip kaydı soft delete olduğundan sarkan referans oluşmaz. İlan belgesinin görünürlüğü için ayrıca `listing_documents` bağlantı tablosu.
+- **Doğrulama:** Faz 2 DB testi "olmayan sahibe belge bağlanamaz" geçti.
+
+## ADR-019 — İzinler access token'a gömülmez
+- **Durum:** Kabul edildi (2026-12-08, Faz 2 onayı)
+- **Karar:** JWT yalnızca `sub, sid, ver` taşır; rol/izinler istek başına Redis önbelleğinden (TTL 60 sn, değişiklikte anında invalidation) yüklenir. Askıya alma `tokenVersion` artışıyla anında etkili olur.
+- **Sonuç:** (+) Rol geri alma/askıya alma beklemesiz (AC-025, AC-152). (−) Her istekte önbellek okuması.
+
+## ADR-020 — Web ve API aynı origin (reverse proxy)
+- **Durum:** Kabul edildi (2026-12-08, Faz 2 onayı)
+- **Faz 3 notu:** Next.js `rewrites` ile `/api/v1/*` yönlendirmesi yalnızca geliştirme/E2E kolaylığıdır; hedef adres `next build` anında sabitlenir. Üretimde yönlendirmeyi ters proxy yapar (yapılandırması Faz 7).
+- **Karar:** `https://<alan-adı>/` → Next.js, `https://<alan-adı>/api/` → NestJS. Cookie'ler `SameSite=Lax`, CORS gereksiz; mobil istemciler Bearer token ile aynı API'yi kullanır.
+- **Alternatif:** `api.` alt alan adı (CORS + cookie domain yönetimi gerekir).
+
+## ADR-021 — Yerel S3 uyumlu depolama: SeaweedFS (MinIO yerine)
+- **Durum:** Kabul edildi (2026-12-08, Faz 3) — yalnızca yerel geliştirme/CI
+- **Bağlam:** MinIO topluluk imajları artık genel kayıtlardan güncel olarak dağıtılmıyor; Faz 3 ortamında çekilemedi.
+- **Karar:** Yerel/CI'da `chrislusf/seaweedfs:4.57` (`-s3`, kimlik doğrulamalı). Uygulama yalnızca S3 API'sini kullanır (`@aws-sdk/client-s3`, path-style); üretim sağlayıcısı ADR-011/OQ-005 kapsamında ayrıca seçilir.
+- **Sonuçlar:** (+) Lisans ve dağıtım riski yok; anonim erişim 403 (doğrulandı). (−) Bazı S3 özellikleri (nesne kilidi, yaşam döngüsü) yerelde birebir test edilemez; bunlar sağlayıcı seçiminde doğrulanır.
+
+## ADR-022 — Modül sistemi ESM, test çalıştırıcısı Vitest; araç sürümleri
+- **Durum:** Kabul edildi (2026-12-08, Faz 3) — araç kararı, mimariyi değiştirmez
+- **Bağlam:** NestJS 12 yalnızca ESM olarak dağıtılıyor; resmî şablonu Vitest kullanıyor. Jest'in CommonJS modunda ESM yüklemesi Node 24.9+ ve deneysel yollar gerektiriyor. TypeScript 6 `node10` çözümlemesini kullanımdan kaldırdı.
+- **Karar:** Tüm TypeScript paketleri `"type": "module"`, `module/moduleResolution: nodenext` (göreli importlarda `.js` uzantısı). Testler **Vitest 5** (API'de decorator metadata için `unplugin-swc`); HTTP testleri Supertest, E2E Playwright (değişmedi). Prisma istemcisi `prisma-client` üreticisiyle ESM olarak üretilir. ESLint 10 (flat config); `eslint-plugin-react` henüz ESLint 10'u peer olarak listelemiyor, çalıştığı doğrulandı ve `peerDependencyRules` ile izin verildi.
+- **Sonuçlar:** (+) Çerçevenin desteklediği yol; tek test çalıştırıcısı. (−) Doküman 22'deki "Jest" ifadeleri Vitest olarak güncellendi; Testcontainers yerine Faz 3'te Docker Compose servisleri kullanılıyor (CI'da da).
+

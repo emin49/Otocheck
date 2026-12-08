@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+docs/
+**/generated/
+**/dist/
+**/.next/
+infrastructure/database/prisma/migrations/
+coverage/
+playwright-report/
+test-results/

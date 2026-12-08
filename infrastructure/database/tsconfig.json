@@ -1,0 +1,9 @@
+{
+  "extends": "@otocheck/config/tsconfig/node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "types": ["node", "vitest/globals"],
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["src", "seed", "test", "prisma.config.ts"]
+}

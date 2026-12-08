@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "local_dev",
+      "credentials": [{ "accessKey": "local_dev_access", "secretKey": "local_dev_secret_only" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

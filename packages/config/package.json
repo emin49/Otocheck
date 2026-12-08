@@ -1,0 +1,25 @@
+{
+  "name": "@otocheck/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OTOCHECK paylaşılan ESLint ve TypeScript yapılandırmaları",
+  "exports": {
+    "./eslint/base": "./eslint/base.mjs",
+    "./eslint/nest": "./eslint/nest.mjs",
+    "./eslint/next": "./eslint/next.mjs",
+    "./tsconfig/node.json": "./tsconfig/node.json",
+    "./tsconfig/next.json": "./tsconfig/next.json",
+    "./tsconfig/base.json": "./tsconfig/base.json"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint-config-next": "16.5.1",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
+    "typescript-eslint": "8.75.0"
+  },
+  "peerDependencies": {
+    "eslint": "^10.0.0",
+    "typescript": ">=5.8 <6.1"
+  }
+}

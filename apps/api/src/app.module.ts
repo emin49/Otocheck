@@ -1,0 +1,36 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, DiscoveryModule } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
+import { PolicyAuditor } from './common/auth/policy-auditor.js';
+import { PolicyGuard } from './common/auth/policy.guard.js';
+import { ProblemDetailsFilter } from './common/errors/problem-details.filter.js';
+import { buildLoggerParams } from './common/logging/logger.config.js';
+import { APP_ENV, type AppEnv, ConfigModule } from './config/config.module.js';
+import { HealthModule } from './health/health.module.js';
+import { InfraModule } from './infra/infra.module.js';
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggerModule.forRootAsync({ inject: [APP_ENV], useFactory: buildLoggerParams }),
+    // Genel anonim limit (docs/19 §4): 120 istek/dk/IP. Uç bazlı limitler modüllerde.
+    // Not: Faz 3'te bellek içi depolama; çoklu örnekte Redis depolamaya geçilecek (bkz. faz raporu).
+    ThrottlerModule.forRootAsync({
+      inject: [APP_ENV],
+      useFactory: (env: AppEnv) => ({
+        throttlers: [{ name: 'default', ttl: 60_000, limit: env.APP_ENV === 'test' ? 1_000 : 120 }],
+      }),
+    }),
+    DiscoveryModule,
+    InfraModule,
+    HealthModule,
+  ],
+  providers: [
+    PolicyAuditor,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: PolicyGuard },
+    { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+  ],
+})
+export class AppModule {}

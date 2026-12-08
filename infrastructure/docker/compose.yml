@@ -1,0 +1,86 @@
+# OTOCHECK yerel geliştirme altyapısı.
+# Kullanım: pnpm infra:up   (tüm servisler sağlıklı olana kadar bekler)
+# Uyarı: Buradaki parolalar YALNIZCA yerel geliştirme içindir; üretimde kullanılmaz.
+name: otocheck
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: otocheck_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only}
+      POSTGRES_DB: otocheck
+      # Uygulama rolü (RLS'ye tabi) parolası; init betiği kullanır.
+      OTOCHECK_APP_PASSWORD: ${OTOCHECK_APP_PASSWORD:-local_dev_only_app}
+    ports: ['${POSTGRES_PORT:-5432}:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U otocheck_owner -d otocheck']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4.12-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports: ['${REDIS_PORT:-6379}:6379']
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # S3 uyumlu nesne depolama (ADR-021: MinIO yerine SeaweedFS).
+  storage:
+    image: chrislusf/seaweedfs:4.57
+    command:
+      [
+        'server',
+        '-dir=/data',
+        '-s3',
+        '-s3.port=8333',
+        '-s3.config=/etc/seaweedfs/s3.json',
+        '-master.volumeSizeLimitMB=256',
+        '-volume.max=0',
+      ]
+    ports: ['${S3_PORT:-8333}:8333']
+    volumes:
+      - s3data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - '${SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Virüs tarama (ADR-017). İlk açılışta imza indirmesi uzun sürebilir;
+  # bu yüzden "scan" profilinde, varsayılan olarak başlamaz.
+  clamav:
+    image: clamav/clamav:1.4.7
+    profiles: [scan]
+    ports: ['${CLAMAV_PORT:-3310}:3310']
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 300s
+
+volumes:
+  pgdata:
+  redisdata:
+  s3data:

@@ -1,0 +1,9 @@
+# gitleaks yapılandırması. Yerel geliştirme değerleri (local_dev_*) gerçek
+# gizli bilgi değildir ve yalnızca Docker servisleri içindir.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Yerel geliştirme yer tutucuları"
+regexes = ['''local_dev_[a-z_]*''']
+paths = ['''docs/''']
