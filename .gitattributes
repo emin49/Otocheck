@@ -1,0 +1,5 @@
+# Tüm metin dosyaları depoda LF; kabuk betikleri ve Docker girdi dosyaları her
+# platformda LF kalmalı (Windows'ta CRLF, Postgres init betiğini bozar).
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
