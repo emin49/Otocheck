@@ -6,7 +6,13 @@ import { assertCsrf, readCookie } from '../../auth/cookies.js';
 import type { AuthedRequest } from '../../auth/request-user.js';
 import { TokenService } from '../../auth/token.service.js';
 import { AppException } from '../errors/app.exception.js';
-import { IS_PUBLIC, ORG_POLICY, type OrgPolicyMeta, REQUIRED_POLICY } from './policy.decorators.js';
+import {
+  IS_PUBLIC,
+  OPTIONAL_USER,
+  ORG_POLICY,
+  type OrgPolicyMeta,
+  REQUIRED_POLICY,
+} from './policy.decorators.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -31,29 +37,31 @@ export class PolicyGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+    const req = context.switchToHttp().getRequest<AuthedRequest>();
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) {
+      if (
+        this.reflector.getAllAndOverride<boolean>(OPTIONAL_USER, targets) &&
+        SAFE_METHODS.has(req.method)
+      ) {
+        await this.authenticate(req).then(
+          ({ snap, sid }) => (req.user = { ...snap, sessionFamilyId: sid }),
+          () => undefined, // geçersiz/eksik oturum → anonim
+        );
+      }
+      return true;
+    }
 
     const required = this.reflector.getAllAndOverride<PermissionCode[]>(REQUIRED_POLICY, targets);
     if (!required) throw new AppException('FORBIDDEN');
 
-    const req = context.switchToHttp().getRequest<AuthedRequest>();
-    const token = readCookie(req, AUTH_COOKIES.access);
-    if (!token) throw new AppException('UNAUTHENTICATED');
-
-    const claims = await this.tokens.verifyAccess(token);
-    if (await this.authz.isFamilyRevoked(claims.sid)) throw new AppException('SESSION_REVOKED');
-
-    const snap = await this.authz.snapshot(claims.sub);
-    if (!snap || snap.status === 'DELETED') throw new AppException('UNAUTHENTICATED');
-    if (snap.tokenVersion !== claims.ver) throw new AppException('SESSION_REVOKED');
-    if (snap.status === 'SUSPENDED') throw new AppException('ACCOUNT_SUSPENDED');
+    const { snap, sid } = await this.authenticate(req);
 
     if (!SAFE_METHODS.has(req.method)) assertCsrf(req);
 
     const granted = new Set(snap.permissions);
     if (required.some((p) => !granted.has(p))) throw new AppException('FORBIDDEN');
 
-    req.user = { ...snap, sessionFamilyId: claims.sid };
+    req.user = { ...snap, sessionFamilyId: sid };
 
     const orgPolicy = this.reflector.getAllAndOverride<OrgPolicyMeta>(ORG_POLICY, targets);
     if (orgPolicy) {
@@ -75,5 +83,19 @@ export class PolicyGuard implements CanActivate {
       }
     }
     return true;
+  }
+
+  private async authenticate(req: AuthedRequest) {
+    const token = readCookie(req, AUTH_COOKIES.access);
+    if (!token) throw new AppException('UNAUTHENTICATED');
+
+    const claims = await this.tokens.verifyAccess(token);
+    if (await this.authz.isFamilyRevoked(claims.sid)) throw new AppException('SESSION_REVOKED');
+
+    const snap = await this.authz.snapshot(claims.sub);
+    if (!snap || snap.status === 'DELETED') throw new AppException('UNAUTHENTICATED');
+    if (snap.tokenVersion !== claims.ver) throw new AppException('SESSION_REVOKED');
+    if (snap.status === 'SUSPENDED') throw new AppException('ACCOUNT_SUSPENDED');
+    return { snap, sid: claims.sid };
   }
 }

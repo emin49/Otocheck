@@ -4,7 +4,7 @@ import { parseServerEnv, type PermissionCode } from '@otocheck/shared';
 import { lockDurationMinutes } from '../src/auth/auth.service.js';
 import type { AuthzService, AuthzSnapshot } from '../src/auth/authz.service.js';
 import { TokenService } from '../src/auth/token.service.js';
-import { IS_PUBLIC, REQUIRED_POLICY } from '../src/common/auth/policy.decorators.js';
+import { IS_PUBLIC, OPTIONAL_USER, REQUIRED_POLICY } from '../src/common/auth/policy.decorators.js';
 import { PolicyGuard } from '../src/common/auth/policy.guard.js';
 import { AppException } from '../src/common/errors/app.exception.js';
 
@@ -86,13 +86,19 @@ describe('PolicyGuard (yetki matrisi, docs/20 §4.1)', () => {
   };
 
   function guardWith(
-    meta: { public?: boolean; required?: PermissionCode[] },
+    meta: { public?: boolean; optionalUser?: boolean; required?: PermissionCode[] },
     snap = baseSnap,
     revoked = false,
   ) {
     const reflector = {
       getAllAndOverride: (key: string) =>
-        key === IS_PUBLIC ? meta.public : key === REQUIRED_POLICY ? meta.required : undefined,
+        key === IS_PUBLIC
+          ? meta.public
+          : key === OPTIONAL_USER
+            ? meta.optionalUser
+            : key === REQUIRED_POLICY
+              ? meta.required
+              : undefined,
     } as unknown as Reflector;
     const authz = {
       snapshot: async () => snap,
@@ -137,6 +143,31 @@ describe('PolicyGuard (yetki matrisi, docs/20 §4.1)', () => {
   it('@Public uç her zaman geçer', async () => {
     const { context } = await ctx({ token: null });
     expect(await code(guardWith({ public: true }).canActivate(context))).toBe('OK');
+  });
+
+  it('@PublicWithOptionalUser: geçerli oturumda req.user dolar, geçersizde anonim geçer', async () => {
+    const meta = { public: true, optionalUser: true };
+    const withUser = await ctx({});
+    expect(await code(guardWith(meta).canActivate(withUser.context))).toBe('OK');
+    expect((withUser.req.user as { userId: string }).userId).toBe('u1');
+
+    const anon = await ctx({ token: null });
+    expect(await code(guardWith(meta).canActivate(anon.context))).toBe('OK');
+    expect(anon.req.user).toBeUndefined();
+
+    const revoked = await ctx({});
+    expect(await code(guardWith(meta, baseSnap, true).canActivate(revoked.context))).toBe('OK');
+    expect(revoked.req.user).toBeUndefined();
+
+    const suspended = await ctx({});
+    const susp = { ...baseSnap, status: 'SUSPENDED' as const };
+    expect(await code(guardWith(meta, susp).canActivate(suspended.context))).toBe('OK');
+    expect(suspended.req.user).toBeUndefined();
+
+    // Düz @Public uç oturumu hiç okumaz
+    const plain = await ctx({});
+    await guardWith({ public: true }).canActivate(plain.context);
+    expect(plain.req.user).toBeUndefined();
   });
 
   it('dekoratörsüz uç → FORBIDDEN', async () => {

@@ -18,6 +18,7 @@ export const ERROR_CATALOG = {
   VERSION_CONFLICT: { status: 409, title: 'Kayıt başka biri tarafından değiştirildi' },
   LISTING_INVALID_TRANSITION: { status: 409, title: 'Geçersiz ilan durum geçişi' },
   LISTING_INCOMPLETE: { status: 409, title: 'İlan bilgileri eksik' },
+  LISTING_NOT_EDITABLE: { status: 409, title: 'İlan bu durumda düzenlenemez' },
   LISTING_HAS_OPEN_TRANSACTION: { status: 409, title: 'İlanın açık bir işlemi var' },
   LISTING_NOT_ACCEPTING_OFFERS: { status: 409, title: 'İlan teklif kabul etmiyor' },
   TRANSACTION_INVALID_TRANSITION: { status: 409, title: 'Geçersiz durum geçişi' },

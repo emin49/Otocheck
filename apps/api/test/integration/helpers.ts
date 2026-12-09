@@ -76,3 +76,49 @@ export async function signUp(
     .expect(200);
   return { agent, csrf: csrfOf(res), email, userId: res.body.userId as string };
 }
+
+export function orgBody(taxNumber = fakeVkn()) {
+  return {
+    legalName: 'Demo Otomotiv Ticaret Ltd. Şti.',
+    displayName: 'Demo Otomotiv',
+    taxNumber,
+    taxOffice: 'Kadıköy',
+    city: 'İstanbul',
+    district: 'Kadıköy',
+    addressLine: 'Örnek Cad. No: 1',
+  };
+}
+
+export async function createOrgFor(owner: SignedIn): Promise<{ id: string }> {
+  const res = await owner.agent
+    .post('/api/v1/organizations')
+    .set('x-csrf-token', owner.csrf)
+    .send(orgBody())
+    .expect(201);
+  return res.body as { id: string };
+}
+
+/** Galeri sahibi + davetle katılmış, verilen izinlere sahip bir çalışan. */
+export async function orgWithEmployeeFor(
+  app: NestExpressApplication,
+  permissions: string[],
+): Promise<{ owner: SignedIn; orgId: string; employee: SignedIn; employeeMemberId: string }> {
+  const owner = await signUp(app, { accountType: 'CORPORATE' });
+  const { id: orgId } = await createOrgFor(owner);
+  const email = uniqueEmail('calisan');
+  await owner.agent
+    .post(`/api/v1/organizations/${orgId}/invitations`)
+    .set('x-csrf-token', owner.csrf)
+    .send({ email, permissions })
+    .expect(201);
+  const token = tokenFrom(lastMailTo(app, email).text);
+  const employee = await signUp(app, { email });
+  await employee.agent
+    .post('/api/v1/organization-invitations/accept')
+    .set('x-csrf-token', employee.csrf)
+    .send({ token })
+    .expect(200);
+  const members = await owner.agent.get(`/api/v1/organizations/${orgId}/members`).expect(200);
+  const m = (members.body as { id: string; email: string }[]).find((x) => x.email === email)!;
+  return { owner, orgId, employee, employeeMemberId: m.id };
+}

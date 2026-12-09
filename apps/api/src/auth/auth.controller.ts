@@ -15,6 +15,7 @@ import {
 import { APP_ENV, type AppEnv } from '../config/config.module.js';
 import { Authenticated, Public } from '../common/auth/policy.decorators.js';
 import { AppException } from '../common/errors/app.exception.js';
+import { limit } from '../common/request/throttle.js';
 import { ZodValidationPipe } from '../common/validation/zod.pipe.js';
 import { AuthService } from './auth.service.js';
 import { assertCsrf, clearAuthCookies, readCookie, setAuthCookies } from './cookies.js';
@@ -24,7 +25,6 @@ import { clientInfo, CurrentUser, type RequestUser } from './request-user.js';
  * Uç bazlı sıkı limitler (docs/19 §4, NFR-030). Test ortamında, global limitte
  * olduğu gibi gevşetilir; aksi halde tek IP'den koşan testler birbirini engeller.
  */
-const limit = (n: number) => () => (process.env.APP_ENV === 'test' ? 1_000 : n);
 const STRICT = { default: { limit: limit(10), ttl: 60_000 } };
 
 @ApiTags('auth')

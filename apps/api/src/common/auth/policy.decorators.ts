@@ -7,6 +7,16 @@ export const REQUIRED_POLICY = 'otocheck:requiredPolicy';
 /** Kimlik doğrulaması gerektirmeyen uç nokta (docs/20 §4.1). Bilinçli kullanılmalı. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
+export const OPTIONAL_USER = 'otocheck:optionalUser';
+
+/**
+ * Herkese açık uç; geçerli bir oturum varsa `req.user` doldurulur (yoksa veya
+ * geçersizse anonim devam eder, hata vermez). Yalnızca okuma uçlarında kullanılır;
+ * kaynak bazlı görünürlük kararı servis katmanındadır (ör. taslak ilan → sahibi).
+ */
+export const PublicWithOptionalUser = () =>
+  applyDecorators(SetMetadata(IS_PUBLIC, true), SetMetadata(OPTIONAL_USER, true));
+
 /**
  * Uç noktanın gerektirdiği izin(ler). Kaynak politikaları (CASL) Faz 4'te
  * servis katmanında eklenecek; bu dekoratör RBAC katmanını tanımlar.

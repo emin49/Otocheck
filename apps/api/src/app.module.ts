@@ -9,8 +9,10 @@ import { buildLoggerParams } from './common/logging/logger.config.js';
 import { APP_ENV, type AppEnv, ConfigModule } from './config/config.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LegalModule } from './legal/legal.module.js';
+import { ListingsModule } from './listings/listings.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { InfraModule } from './infra/infra.module.js';
@@ -34,6 +36,8 @@ import { InfraModule } from './infra/infra.module.js';
     AuthModule,
     LegalModule,
     OrganizationsModule,
+    CatalogModule,
+    ListingsModule,
     HealthModule,
   ],
   providers: [

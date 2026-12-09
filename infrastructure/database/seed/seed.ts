@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { createPrismaClient } from '../src/client.js';
 import { seedDemo } from './demo.js';
 import { seedLegalDocuments } from './legal.js';
-import { seedReference } from './reference.js';
+import { seedFeatures, seedReference } from './reference.js';
 
 export function demoSeedAllowed(env: Record<string, string | undefined>): boolean {
   if (env.APP_ENV === 'production' || env.NODE_ENV === 'production') return false;
@@ -25,6 +25,7 @@ async function main(): Promise<void> {
   try {
     const ref = await seedReference(prisma);
     console.log(`Referans veri: ${ref.roles} rol, ${ref.permissions} izin`);
+    console.log(`Donanım listesi: ${await seedFeatures(prisma)} kayıt`);
     const legal = await seedLegalDocuments(prisma);
     console.log(`Rıza belgeleri: ${legal} TASLAK belge (hukuki inceleme bekliyor)`);
     if (demoSeedAllowed(process.env)) {
