@@ -20,8 +20,19 @@ function readCookie(name: string): string | undefined {
   return undefined;
 }
 
-async function raw(method: string, path: string, body?: unknown): Promise<Response> {
+export interface ApiOptions {
+  /** İyimser kilit: kaynağın bilinen sürümü (If-Match). Uyuşmazlıkta 409 VERSION_CONFLICT. */
+  ifMatch?: number;
+}
+
+async function raw(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts: ApiOptions = {},
+): Promise<Response> {
   const headers: Record<string, string> = { accept: 'application/json' };
+  if (opts.ifMatch !== undefined) headers['if-match'] = `"${opts.ifMatch}"`;
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (!SAFE.has(method)) {
     const csrf = readCookie(AUTH_COOKIES.csrf);
@@ -65,12 +76,17 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
-  let res = await raw(method, path, body);
+export async function api<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts?: ApiOptions,
+): Promise<ApiResult<T>> {
+  let res = await raw(method, path, body, opts);
   const isAuthCall = path.startsWith('/auth/');
   if (res.status === 401 && !isAuthCall && readCookie(AUTH_COOKIES.csrf)) {
     // Oturum izi var (CSRF cookie'si 30 gün yaşar): access token'ı yenilemeyi dene.
-    if (await refreshSession()) res = await raw(method, path, body);
+    if (await refreshSession()) res = await raw(method, path, body, opts);
   }
   return toResult<T>(res);
 }

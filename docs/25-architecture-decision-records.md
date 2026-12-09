@@ -159,3 +159,23 @@
     - anahtarlar `FIELD_ENCRYPTION_KEY`'den HKDF ile türetilir;
     - yanıtlarda maskelenir (son 2 hane).
 - **Sonuçlar:** (+) Org izinleri hiçbir uçta global olarak geçmez; davet akışı için admin bypass gerekmez. (−) Anahtar rotasyonu ve KMS henüz yok; şifreli değerdeki sürüm baytı bunun için ayrıldı.
+
+## ADR-025 — İlan erişim, düzenleme ve görünürlük kuralları
+- **Durum:** Kabul edildi (2026-12-09, Faz 4 / Dilim 3) — FR-020…033, BR-001, BR-020 uygulama ayrıntısı
+- **Bağlam:** Aynı ilan herkese açık (yayında) veya yalnızca sahibine/galeriye görünür (taslak, onay bekleyen, reddedilen, arşiv) olabilir. Şasi no ve plaka hiçbir yanıtta yer almamalı. Durum geçmişi append-only tutulur (`listing_status_history` üzerinde DELETE yetkisi yok).
+- **Karar:**
+  - **Tek detay ucu, iki görünüm:** `GET /listings/{id}` `@PublicWithOptionalUser` ile işaretlenir. Geçerli oturum varsa kullanıcı tanınır, yoksa anonim devam edilir; hata verilmez.
+    - Yöneten kişi (bireysel ilanda sahip, galeri ilanında üye) yönetim görünümünü alır: sürüm, eksik alanlar, izin verilen geçişler, VIN/plaka *var/yok* bilgisi.
+    - Diğerleri yalnızca yayındaki ilanın herkese açık görünümünü alır; sahip kimliği ve iç alanlar dönmez.
+    - Yayında olmayan ilan yönetemeyen kişiye 404 döner; görünür ama yönetilemeyen ilanda yazma denemesi 403 döner.
+  - **Galeri ilanı:** üye okuyabilir; yazmak için `org.listings.manage` gerekir. Fiyat girmek veya değiştirmek ayrıca `org.price.change` ister. Oluşturan ve sorumlu üye kaydedilir; sorumlu kişi aynı galerinin aktif üyesi olmalıdır. Doğrulanmamış galeri ilanı onaya gönderemez (AC-030).
+  - **VIN/plaka (BR-020):** yalnızca yazılır. Alan gönderilmezse mevcut değer korunur, `null` gönderilirse silinir. Değer AES-256-GCM ile şifrelenir ve yinelenen VIN kontrolü için HMAC kör indeksi tutulur. Denetim kaydına yalnızca "değişti" bilgisi yazılır.
+  - **Düzenlenebilir durumlar:** DRAFT ve ACTIVE (`409 LISTING_NOT_EDITABLE`). Onay bekleyen ilan önce geri çekilir; reddedilen veya arşivlenen ilan önce taslağa alınır. Eşzamanlı düzenleme isteğe bağlı `If-Match` ile korunur (`409 VERSION_CONFLICT`).
+  - **FR-028:** ACTIVE ilanda kritik alan (katalog donanımı, model yılı, km, hasar beyanı) değişirse ilan SYSTEM aktörüyle PENDING_APPROVAL'a döner. Fiyat değişikliği doğrudan uygulanır ve `listing_price_history`'ye yazılır.
+  - **BR-001 tek kaynak:** `listingMissingFields` saf fonksiyonu shared pakettedir. API (onaya gönderim) ve web (eksik listesi) aynı fonksiyonu kullanır. Hasar beyanı 13 parçanın tamamını ister (orijinal dahil); fotoğraf için en az 3 işlenmiş (READY) görsel gerekir.
+  - **Taslak silme:** FR-029 "yalnızca DRAFT kalıcı silinebilir" der; ancak durum geçmişi append-only olduğundan satır fiziksel silinmez. `deleted_at` ile tüm görünüm ve listelerden kaldırılır (yumuşak silme).
+- **Sonuçlar:**
+  - (+) Görünürlük kararı servis katmanında ve RLS'de iki kat uygulanır.
+  - (+) Hassas alanlar API sözleşmesinde hiç yer almaz.
+  - (−) Fotoğraf altyapısı (E-12a) gelene kadar hiçbir ilan BR-001'i karşılayamaz, dolayısıyla onaya gönderilemez. Bu bilinçli bir durumdur: kural gevşetilmedi.
+  - (−) Silinen taslakların satırları veritabanında kalır. KVKK saklama süresi işiyle temizlenecek (planlı).

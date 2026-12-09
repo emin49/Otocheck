@@ -61,6 +61,11 @@ export function UserMenu() {
   return (
     <>
       <li>
+        <Link href="/ilanlarim" className={link}>
+          {tr.nav.myListings}
+        </Link>
+      </li>
+      <li>
         <Link href="/hesap" className={link}>
           {tr.nav.account}
           {me.profile ? ` (${me.profile.firstName})` : ''}

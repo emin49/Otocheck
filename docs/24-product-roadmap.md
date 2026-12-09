@@ -46,7 +46,7 @@ gantt
 | M1 — Mimari onayı ✅ 2026-12-08 | 10–13, 15, 17, 19, 20, 22, 26 dokümanları ✅; Prisma şema taslağı ✅; ADR-015…020 kabul edildi |
 | M2 — Yürüyen iskelet ✅ 2026-12-08 | Web + API + DB + kuyruk + storage yerelde çalışıyor; health check; E2E (4 test); CI GitHub Actions'ta yeşil (`emin49/Otocheck`); ADR-004 Seçenek 1 ([27](27-phase-3-report.md)) |
 | M3 — Kimlik ve organizasyon 🟡 | Kayıt/giriş/doğrulama/oturum/RBAC/org/çalışan; yetki testleri — Dilim 1–2 tamam (auth API + web, galeri/ekip); OTP ve galeri doğrulama kaldı ([28](28-phase-4-progress.md)) |
-| M4 — Pazar yeri | İlan sihirbazı, moderasyon, arama, favori, karşılaştırma |
+| M4 — Pazar yeri 🟡 | İlan sihirbazı, moderasyon, arama, favori, karşılaştırma — Dilim 3 tamam (katalog API, ilan taslağı API + sihirbaz); fotoğraf, moderasyon, arama kaldı ([28](28-phase-4-progress.md)) |
 | M5 — İşlem çekirdeği | Teklif zinciri, işlem durum makinesi, kontrol listesi, zaman çizelgesi, belgeler |
 | M6 — MVP tamam | Değerleme, maliyet, ekspertiz-lite, bildirim, admin; E2E + güvenlik testleri |
 | M7 — Pilot lansman | Pilot şehir, sınırlı galeri; izleme ve geri bildirim |

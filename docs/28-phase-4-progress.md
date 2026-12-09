@@ -84,3 +84,46 @@
 - ⏳ **Anahtar yönetimi:** alan şifreleme anahtarı için rotasyon ve KMS.
 - ⏳ **Galeri profil düzenleme arayüzü:** API hazır (`PATCH`), ekranı yok.
 - ⏳ **Önceki dilimden devam eden konular:** outbox ile e-posta, Redis tabanlı rate limit, kilitli hesap yanıtı (429) riski.
+
+## Dilim 3 — Araç kataloğu + ilan taslağı (M4 başlangıcı) — 2026-12-09
+
+### Tamamlananlar
+| Kapsam | Durum | Kanıt |
+|---|---|---|
+| Katalog okuma: marka → model → yıla göre donanım, donanım listesi; oturumsuz erişim — FR-021, AC-037 | ✅ | `listings.integration.spec.ts` |
+| "Katalogda yok" talebi (OPEN kuyruğu, kullanıcı başına açık talep sınırı) — AC-038 | ✅ | aynı; web formu sihirbazda |
+| Donanım referans listesi (38 genel donanım, tüm ortamlarda seed) | ✅ | `pnpm db:seed` çıktısı |
+| İlan taslağı: araç bilgileri, hasar beyanı (13 parça), donanım, başlık/açıklama/fiyat/il-ilçe; `If-Match` ile sürüm kontrolü — FR-020, FR-022, AC-040, AC-041 | ✅ | API entegrasyon + `e2e/listing.spec.ts` |
+| VIN/plaka: biçim doğrulama, şifreli saklama, yalnızca yazılır; hiçbir yanıtta değer yok — FR-025, AC-045, AC-046 | ✅ | aynı (yanıt gövdesi ve sayfa metni taranıyor) |
+| Onaya gönderme ve BR-001 eksik alan listesi (`409 LISTING_INCOMPLETE`), geri çekme, taslağa alma, arşivleme, satıldı beyanı — FR-026, FR-029, AC-047, AC-048 | ✅ | API entegrasyon |
+| Durum geçmişi (aktör: siz / sistem / diğer, gerekçe) — FR-030 | ✅ | API entegrasyon + sihirbaz önizlemesi |
+| ACTIVE ilanda fiyat → fiyat geçmişi; kritik alan → yeniden onay (SYSTEM) — FR-028 | ✅ | API entegrasyon (ACTIVE durumu testte veritabanından verildi; moderasyon ucu henüz yok) |
+| Galeri ilanları: oluşturan + sorumlu üye, `org.listings.manage`, `org.price.change`, doğrulanmamış galeri onaya gönderemez — FR-033, AC-030 | ✅ | API entegrasyon |
+| Yalnızca taslak silinir (yumuşak silme, ADR-025) | ✅ | API entegrasyon + E2E |
+| Web: `/ilanlarim` (bireysel + galeri envanteri), `/ilan/yeni`, `/ilan/[id]/duzenle` (6 adımlı sihirbaz, kaldığı adımdan devam), demo katalog rozeti | ✅ | `e2e/listing.spec.ts` (axe kontrolleri dahil) |
+| Fotoğraflar (FR-023) | ⏳ | Sihirbazda bilgi adımı olarak var, işlevsiz düğme yok. Yükleme altyapısı E-12a ile gelecek |
+| Görüntülenme/favori sayacı (FR-031) | 🟡 | Alanlar yönetim görünümünde dönüyor; sayaç artırma arama/detay dilimiyle |
+
+### Bu dilimde bulunan ve düzeltilen hatalar
+- **Sihirbazda adım yarışı:** kayıt sürerken kullanıcı başka adıma geçerse, kayıt bitince sihirbaz onu "sonraki adıma" geri atıyordu. Artık yalnızca kullanıcı hâlâ aynı adımdaysa ilerletiliyor.
+- **Adım düğmesi erişilebilir adı:** eksik işareti ekran okuyucuda "Fiyat ve konum1 eksik bilgi" gibi birleşik okunuyordu; görsel nokta gizlendi, ayrı metin eklendi.
+
+### Testler
+- **Unit:** shared 40, API 32, database 11 (enum eşleşmeleri), web 13.
+- **Entegrasyon:** database 33, API 63 (19'u yeni ilan/katalog testi).
+- **E2E:** 11 test; 3 kez tekrarlandı, 33/33 geçti.
+- lint, typecheck, build ve format kontrolleri temiz.
+
+### Kararlar
+- **ADR-025:** ilan görünürlüğü ve düzenleme kuralları; VIN/plaka yalnızca yazılır; taslak silme yumuşak silmedir.
+- **`@PublicWithOptionalUser`:** herkese açık okuma uçlarında oturum varsa kullanıcıyı tanır, yoksa anonim devam eder.
+- **Yeni hata kodu:** `LISTING_NOT_EDITABLE` (409).
+- **BR-001 kuralı gevşetilmedi:** en az 3 fotoğraf şartı korunuyor. Bu yüzden fotoğraf altyapısı gelene kadar ilanlar arayüzden onaya gönderilemez; sihirbaz bunu açıkça gösteriyor.
+
+### Bilinen eksikler / sonraki dilimler
+- ⏳ **Fotoğraf ve belge yükleme (E-12a, FR-023/024):** presigned yükleme, ClamAV taraması, EXIF/GPS silme, varyantlar, sıralama ve kapak seçimi. Galeri doğrulama belgeleri de aynı altyapıyı kullanacak.
+- ⏳ **Moderasyon (FR-027, FR-222, AC-049…051):** admin kuyruğu, onay/ret, yinelenen VIN bayrağı.
+- ⏳ **Herkese açık ilan sayfası ve arama (E-06):** API detay ucu hazır; sayfa, arama, favori ve sayaçlar sonraki dilimlerde.
+- ⏳ **Katalog yönetimi (FR-225, US-017):** admin paneliyle birlikte.
+- ⏳ **Silinen taslakların temizlenmesi:** KVKK saklama işi.
+- ⏳ **Önceki dilimlerden devam eden konular:** telefon OTP, galeri doğrulama, outbox ile e-posta, Redis tabanlı rate limit, anahtar rotasyonu.
