@@ -106,6 +106,7 @@
 
 ### Bu dilimde bulunan ve düzeltilen hatalar
 - **Sihirbazda adım yarışı:** kayıt sürerken kullanıcı başka adıma geçerse, kayıt bitince sihirbaz onu "sonraki adıma" geri atıyordu. Artık yalnızca kullanıcı hâlâ aynı adımdaysa ilerletiliyor.
+- **Redis açılış yarışı:** bağlantı kurulmadan gelen ilk komutlar "Stream isn't writeable" hatası verebiliyordu (CI'da auth entegrasyon testinde görüldü). `RedisService` artık açılışta bağlantıyı en fazla 5 sn bekliyor.
 - **Adım düğmesi erişilebilir adı:** eksik işareti ekran okuyucuda "Fiyat ve konum1 eksik bilgi" gibi birleşik okunuyordu; görsel nokta gizlendi, ayrı metin eklendi.
 
 ### Testler
