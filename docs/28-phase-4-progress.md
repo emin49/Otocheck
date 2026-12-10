@@ -170,3 +170,55 @@
 - ⏳ **Galeri doğrulama belgeleri:** aynı yükleme altyapısıyla belge tipine (PDF) genişletilecek.
 - ⏳ **Moderasyon (E-05), herkese açık ilan sayfası ve arama (E-06):** sıradaki dilimler.
 
+## Dilim 5 — İlan moderasyonu (FR-027, FR-222) — 2026-12-10
+
+### Tamamlananlar
+| Kapsam | Durum | Kanıt |
+|---|---|---|
+| Moderasyon kuyruğu: onay bekleyenler en eski gönderim önce, kapak, satıcı türü, yeniden onay ve yinelenen VIN işaretleri | ✅ | `admin-listings.integration.spec.ts`, `e2e/moderation.spec.ts` |
+| Onay → ACTIVE, ilk yayın tarihi, satıcıya e-posta — AC-049 | ✅ | API entegrasyon + E2E. "Aramada görünür" kısmı arama dilimiyle gelecek |
+| Gerekçeli ret → REJECTED; gerekçe satıcının sihirbazında ve e-postasında — AC-050 | ✅ | API entegrasyon + E2E |
+| Yinelenen VIN bayrağı (VIN değeri gösterilmeden) — AC-051 | ✅ | API entegrasyon (yanıt gövdesi VIN için taranıyor) |
+| Yayındaki ilanı gerekçeyle kaldırma (FR-222, ADR-026) | ✅ | API entegrasyon |
+| Onayda BR-001 + galeri doğrulamasının yeniden denetimi, `If-Match` sürüm kontrolü | ✅ | API entegrasyon (eski sürüm → 409) |
+| Çıkar çatışması: kendi/galerinin ilanı modere edilemez | ✅ | API entegrasyon |
+| Moderatör onay bekleyen ilanın fotoğraflarını görür; anonim göremez | ✅ | API entegrasyon + E2E |
+| Personel rolü atama komutu (`pnpm admin:role`), denetim kaydı, anında yetki yenileme | ✅ | API entegrasyon + birim + E2E (komut gerçekten çalıştırılıyor) |
+| Web: üst menüde "Moderasyon" (yalnızca yetkiliye), `/yonetim/moderasyon` kuyruğu ve inceleme/karar ekranı | ✅ | `e2e/moderation.spec.ts` (axe dahil) |
+| Ret gerekçe şablonları (FR-222) | ✅ | shared birim testi |
+
+### Bu dilimde bulunan ve düzeltilen hatalar
+- **Fotoğraf adımında eski veriyle ezme:** yükleme sürerken başlayan bir yenileme isteği son kayıttan sonra dönerse, eski listeyle durumu eziyordu. Bu durumda "işleniyor" görsel kalmadığı için yenileme de duruyor ve sayaç takılı kalıyordu. Artık yükleme sırasında yenileme yapılmıyor ve arada değişiklik olduysa yenileme sonucu yok sayılıyor.
+- **CORS kuralının ezilmesi:** worker ve yeni CLI komutu da açılışta yerel bucket CORS kuralını yazıyordu. Farklı `WEB_ORIGIN` ile çalışan bir süreç, API'nin kurduğu kuralı ezip tarayıcıdan yüklemeyi bozabiliyordu. Bu yalnızca yerel/test ortamında olur; E2E'de görüldü. Kurulum artık yalnızca API sürecinde yapılıyor.
+- **E2E erişilebilirlik taraması yarışı:** Next.js sayfa başlığını akışla sonradan ekleyebiliyor; tarama başlıktan önce çalışırsa "title yok" hatası veriyordu. Tarama artık başlığı bekliyor.
+- **Fotoğraf E2E'sinde kapak varsayımı:** görseller paralel işlendiği için otomatik kapak her zaman ilk fotoğraf olmayabilir. Bu bilinçli davranış; test buna göre düzeltildi.
+
+### Testler
+- **Unit:** shared 44, API 38, database 11, web 13.
+- **Entegrasyon:** API 81 (8'i yeni moderasyon testi).
+- **E2E:** 13 test (1 yeni moderasyon senaryosu); 2'şer tekrarla 3 kez çalıştırıldı, 78/78 geçti.
+- lint, typecheck, build ve format kontrolleri temiz.
+
+### Kararlar
+- **ADR-026:**
+  - moderasyonda personel bağlamı (`bypassTenant` + denetim kaydı);
+  - çıkar çatışması kuralı;
+  - `ACTIVE → REJECTED` yayından kaldırma geçişi;
+  - ret gerekçe şablonları;
+  - moderatöre satıcı verisinin en az ölçüde gösterilmesi;
+  - ilk personel atamasının yalnızca operatör komutuyla yapılması (varsayılan admin hesabı yok).
+- **Yeni uç:** `GET /admin/listings/{id}` (docs/19'a eklendi).
+
+### Bilinen eksikler / sonraki dilimler
+- ⚠️ **Bildirim yalnızca doğrudan e-posta:** gönderim başarısız olursa yeniden denenmiyor; outbox planlı. Uygulama içi bildirim yok.
+- ⏳ **Yayındaki ilana eklenen fotoğraf moderasyona düşmüyor** (Dilim 4'ten devam). FR-028 kritik alan listesine fotoğraf eklenip eklenmeyeceği ürün kararı gerektiriyor.
+- ⏳ **Herkese açık ilan sayfası, arama, favori ve karşılaştırma (E-06):** sıradaki dilim. AC-049'daki "aramada görünür" kısmı burada tamamlanacak.
+- ⏳ **Admin kullanıcı ve rol yönetimi ekranı (FR-220), galeri doğrulama ekranı (FR-221), katalog yönetimi (FR-225).**
+- ⏳ **Önceki dilimlerden devam eden konular:**
+  - telefon OTP;
+  - outbox ile e-posta;
+  - Redis tabanlı rate limit;
+  - anahtar rotasyonu;
+  - temizlik işleri;
+  - gerçek ClamAV ile test.
+

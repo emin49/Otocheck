@@ -180,3 +180,22 @@
   - (+) Hassas alanlar API sözleşmesinde hiç yer almaz.
   - (−) Fotoğraf altyapısı (E-12a) gelene kadar hiçbir ilan BR-001'i karşılayamaz, dolayısıyla onaya gönderilemez. Bu bilinçli bir durumdur: kural gevşetilmedi.
   - (−) Silinen taslakların satırları veritabanında kalır. KVKK saklama süresi işiyle temizlenecek (planlı).
+
+## ADR-026 — İlan moderasyonu: personel bağlamı, yayından kaldırma ve ilk personel ataması
+- **Durum:** Kabul edildi (2026-12-10, Faz 4 / Dilim 5) — FR-027, FR-222, AC-049–051 uygulama ayrıntısı
+- **Bağlam:** Moderatör hiçbir tenant'ın üyesi değildir; RLS onun onay bekleyen ilanları görmesini engeller. Yayındaki ilanı kaldırma (FR-222) durum haritasında tanımlı değildi. Admin kullanıcı yönetimi ekranı (FR-220) henüz yok, ama ilk moderatörün atanması gerekiyor.
+- **Karar:**
+  - **Personel bağlamı:** `/admin/listings/*` uçları `listing.moderate` ister. Bu uçlar veritabanına `bypassTenant` ile erişir (ADR-004'teki admin istisnası). Her karar durum geçmişine (aktör: moderatör) ve denetim kaydına (`listing.moderation.approve|reject|takedown`) yazılır.
+  - **Çıkar çatışması:** moderatör kendi ilanını veya üyesi olduğu galerinin ilanını modere edemez (403).
+  - **Onayda yeniden denetim:** BR-001 ve galeri doğrulaması onay anında tekrar kontrol edilir. İstemci gördüğü sürümü `If-Match` ile gönderir; arada değişiklik olduysa `409 VERSION_CONFLICT`. İlk yayın tarihi korunur, FR-028 sonrası yeniden onay ilanı listede öne almaz.
+  - **Ret gerekçesi:** sabit şablon kodu ve isteğe bağlı not (`OTHER` için not zorunlu). Satıcıya şablon metni ile not birlikte gösterilir ve e-postayla gönderilir.
+  - **Yayından kaldırma:** yeni geçiş `ACTIVE → REJECTED` (yalnızca MODERATOR, gerekçe zorunlu, açık işlem yoksa). Ayrı bir "kaldırıldı" durumu eklenmedi: satıcı aynı yolla (taslağa al → düzelt → yeniden gönder) ilanı düzeltebilir.
+  - **Yinelenen VIN (AC-051):** VIN kör indeksiyle onay bekleyen/yayında/rezerve diğer ilanlar bulunur. Moderatöre yalnızca bayrak ve çakışan ilanın bağlantısı gösterilir; VIN değeri moderatöre de gösterilmez.
+  - **Satıcı bilgisi:** moderatör satıcının adını ve soyadının baş harfini, üyelik tarihini ve galeri doğrulama durumunu görür; e-posta ve telefon gösterilmez (veri minimizasyonu).
+  - **İlk personel ataması:** `pnpm admin:role` komutu yalnızca sunucuya erişimi olan operatör tarafından çalıştırılır. Yalnızca `PLATFORM_ADMIN` ve `SUPPORT_AGENT` atanabilir; hesap etkin ve e-postası doğrulanmış olmalıdır. Atama denetim kaydına yazılır ve kullanıcının yetki önbelleği silinir; değişiklik anında geçerli olur. Varsayılan admin hesabı veya parolası yoktur.
+- **Sonuçlar:**
+  - (+) Moderasyon RLS'yi delmeden değil, açık ve denetlenen bir istisnayla yapılır.
+  - (+) Kişisel veri ve VIN moderatöre gereğinden fazla açılmaz.
+  - (−) Satıcı bildirimi şimdilik doğrudan e-posta; gönderim hatasında yeniden deneme yok (outbox planlı).
+  - (−) Moderasyon kararları için ayrı bir rapor/istatistik ekranı yok.
+

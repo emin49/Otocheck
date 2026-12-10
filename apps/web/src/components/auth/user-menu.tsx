@@ -9,6 +9,7 @@ import { tr } from '@/i18n/tr';
 interface MeSummary {
   profile: { firstName: string } | null;
   email: string;
+  permissions: string[];
 }
 
 /** Üst menüdeki oturum alanı: oturum yoksa Giriş/Kayıt, varsa Hesabım/Çıkış. */
@@ -65,6 +66,13 @@ export function UserMenu() {
           {tr.nav.myListings}
         </Link>
       </li>
+      {me.permissions.includes('listing.moderate') && (
+        <li>
+          <Link href="/yonetim/moderasyon" className={link}>
+            {tr.nav.moderation}
+          </Link>
+        </li>
+      )}
       <li>
         <Link href="/hesap" className={link}>
           {tr.nav.account}

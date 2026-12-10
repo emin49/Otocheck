@@ -312,7 +312,8 @@ Content-Type: application/json
 | GET | `/admin/organizations?verificationStatus=` | `organization.read.any` | FR-221 |
 | POST | `/admin/organizations/{id}/verification` | `organization.verify` | FR-221 |
 | GET | `/admin/listings/moderation-queue` | `listing.moderate` | FR-222 |
-| POST | `/admin/listings/{id}/approve` · `/reject` · `/takedown` | `listing.moderate` | FR-027, FR-222 |
+| GET | `/admin/listings/{id}` | `listing.moderate` | FR-222 (moderasyon görünümü; VIN değeri yok, yinelenen VIN bayrağı — ADR-026) |
+| POST | `/admin/listings/{id}/approve` · `/reject` · `/takedown` | `listing.moderate` | FR-027, FR-222 (ret/kaldırma: `{reasonCode, note?}`; `If-Match` desteklenir) |
 | GET | `/admin/transactions` | `transaction.read.any` (liste: yalnız meta) | FR-223 |
 | POST | `/admin/transactions/{id}/access` | `transaction.read.any` + `{justification}` → 30 dk erişim izni (break-glass) | BR-026 |
 | GET/PATCH | `/admin/complaints[/{id}]` | `complaint.manage` | FR-224 |

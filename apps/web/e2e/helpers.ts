@@ -26,6 +26,8 @@ export async function mailLink(to: string, pathPart: string): Promise<string> {
 }
 
 export async function expectAccessible(page: Page) {
+  // Next.js meta verisi (title) akışla sonradan eklenebilir; taramadan önce bekle.
+  await expect(page).toHaveTitle(/\S/);
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(a11y.violations).toEqual([]);
 }

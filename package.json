@@ -26,7 +26,8 @@
     "db:studio": "pnpm --filter @otocheck/database studio",
     "docs:traceability": "python3 docs/tools/gen_traceability.py",
     "dev:worker": "pnpm --filter @otocheck/api dev:worker",
-    "bench:rls": "pnpm --filter @otocheck/database bench:rls"
+    "bench:rls": "pnpm --filter @otocheck/database bench:rls",
+    "admin:role": "pnpm --filter @otocheck/api admin:role"
   },
   "devDependencies": {
     "@otocheck/config": "workspace:*",

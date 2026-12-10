@@ -67,9 +67,15 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Yalnızca yerel/test ortamında bucket ve CORS kuralını kurar; diğer ortamlarda IaC sorumludur. */
+  /**
+   * Yalnızca yerel/test ortamında ve yalnızca API sürecinde bucket ile CORS kuralını kurar;
+   * diğer ortamlarda IaC sorumludur. Worker ve CLI dokunmaz: farklı `WEB_ORIGIN` ile
+   * çalışan bir süreç, API'nin kurduğu CORS kuralını ezip tarayıcı yüklemesini bozabilir.
+   */
   async onModuleInit(): Promise<void> {
     if (this.env.APP_ENV !== 'local' && this.env.APP_ENV !== 'test') return;
+    const proc = process.env.OTOCHECK_PROCESS;
+    if (proc !== undefined && proc !== 'api') return;
     try {
       await this.ping();
     } catch (err) {

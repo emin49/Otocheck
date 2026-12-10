@@ -130,3 +130,38 @@ export const priceFmt = new Intl.NumberFormat('tr-TR', {
   maximumFractionDigits: 0,
 });
 export const kmFmt = new Intl.NumberFormat('tr-TR');
+
+/** Moderasyon kuyruğu öğesi (GET /admin/listings/moderation-queue). */
+export interface ModerationQueueItem {
+  id: string;
+  title: string | null;
+  price: number | null;
+  city: string | null;
+  brandName: string | null;
+  modelName: string | null;
+  modelYear: number;
+  isDemo: boolean;
+  sellerType: 'INDIVIDUAL' | 'DEALER';
+  organizationName: string | null;
+  submittedAt: string | null;
+  republish: boolean;
+  duplicateVin: boolean;
+  coverThumbUrl: string | null;
+}
+
+/** Moderasyon görünümü (GET /admin/listings/:id); VIN/plaka değeri içermez. */
+export interface ModerationListing extends Omit<ManagedListing, 'managed' | 'seller'> {
+  moderation: true;
+  publishedAt: string | null;
+  submittedAt: string | null;
+  seller: {
+    type: 'INDIVIDUAL' | 'DEALER';
+    organizationName: string | null;
+    userId: string;
+    name: string;
+    memberSince: string;
+    organizationVerified: boolean | null;
+  };
+  duplicateVin: { listingId: string; status: ListingStatus }[];
+  previousRejections: number;
+}

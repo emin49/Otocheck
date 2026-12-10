@@ -16,6 +16,7 @@ class CliModule {}
 /** Operatör komutları. Şimdilik: `admin:role` (personel rolü ata/kaldır). */
 async function main(): Promise<void> {
   loadLocalEnv();
+  process.env.OTOCHECK_PROCESS ??= 'cli';
   const cmd = parseStaffRoleArgs(process.argv.slice(2));
   const app = await NestFactory.createApplicationContext(CliModule, { logger: ['error'] });
   try {

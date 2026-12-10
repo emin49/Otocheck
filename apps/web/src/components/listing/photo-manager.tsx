@@ -41,10 +41,17 @@ export function PhotoManager({
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Yenileme (poll) yanıtı, bu arada yapılmış bir değişiklikten (yükleme, silme, sıralama)
+  // sonra dönerse eski veriyle durumu ezmemeli: her değişiklik sürümü artırır.
+  const changeSeq = useRef(0);
   const onChangedRef = useRef(onChanged);
   useEffect(() => {
     onChangedRef.current = onChanged;
   });
+  const applyChange = (l: ManagedListing) => {
+    changeSeq.current += 1;
+    onChanged(l);
+  };
 
   const images = listing.images;
   const active = images.filter((i) => i.status !== 'FAILED');
@@ -52,18 +59,19 @@ export function PhotoManager({
 
   // İşlenmekte olan görsel varken ilanı yenile (worker sonucu).
   useEffect(() => {
-    if (!processing) return;
+    if (!processing || busy) return;
     let active = true;
     const timer = setTimeout(() => {
+      const seq = changeSeq.current;
       void api<ManagedListing>('GET', `/listings/${listing.id}`).then((res) => {
-        if (active && res.ok) onChangedRef.current(res.data);
+        if (active && res.ok && seq === changeSeq.current) onChangedRef.current(res.data);
       });
     }, POLL_MS);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [processing, listing]);
+  }, [processing, busy, listing]);
 
   async function uploadOne(file: File): Promise<ManagedListing | string> {
     const url = await api<UploadUrl>('POST', `/listings/${listing.id}/images/upload-url`, {
@@ -109,7 +117,7 @@ export function PhotoManager({
     const left = LISTING_MAX_IMAGES - active.length;
     if (valid.length > left) errs.push(t.photoTooMany(left));
     const queue = valid.slice(0, Math.max(0, left));
-    setErrors(errs);
+    setErrors([...errs]);
     if (!queue.length) return;
 
     setBusy(true);
@@ -118,7 +126,7 @@ export function PhotoManager({
     for (const [i, file] of queue.entries()) {
       const r = await uploadOne(file);
       if (typeof r === 'string') errs.push(r);
-      else onChanged(r);
+      else applyChange(r);
       setProgress({ done: i + 1, total: queue.length });
     }
     setErrors([...errs]);
@@ -132,7 +140,7 @@ export function PhotoManager({
     setBusy(false);
     if (res.ok) {
       setErrors([]);
-      onChanged(res.data);
+      applyChange(res.data);
     } else {
       setErrors([problemMessage(res.problem)]);
     }

@@ -158,16 +158,24 @@ test('fotoğraflar yüklenir, işlenir ve ilan onaya gönderilir (FR-023, BR-001
   await expect(page.getByText('Hazır fotoğraf: 3 / en az 3')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Reddedildi: Dosya geçerli bir görsel değil')).toBeVisible();
   await expect(page.getByRole('img', { name: 'İlan fotoğrafı 1' })).toBeVisible();
-  await expect(
-    page.locator('li[data-status="READY"]').first().getByText('Kapak', { exact: true }),
-  ).toBeVisible();
+  // Otomatik kapak: ilk hazır olan görsel (işlenme sırası paralel olduğundan herhangi biri)
+  const cover = page.getByText('Kapak', { exact: true });
+  await expect(cover).toHaveCount(1);
   await expectAccessible(page);
 
-  // Kapak değiştir, reddedileni sil
-  await page.getByRole('button', { name: 'Kapak yap: İlan fotoğrafı 3' }).click();
-  await expect(
-    page.locator('li[data-status]').nth(2).getByText('Kapak', { exact: true }),
-  ).toBeVisible();
+  // Kapak olmayan bir görseli kapak yap, reddedileni sil
+  const otherLabel = await page
+    .locator('li[data-status="READY"]')
+    .filter({ hasNot: page.getByText('Kapak', { exact: true }) })
+    .last()
+    .getByRole('img')
+    .getAttribute('alt');
+  const other = page
+    .locator('li[data-status]')
+    .filter({ has: page.getByRole('img', { name: otherLabel!, exact: true }) });
+  await other.getByRole('button', { name: /^Kapak yap/ }).click();
+  await expect(other.getByText('Kapak', { exact: true })).toBeVisible();
+  await expect(cover).toHaveCount(1);
   await page.getByRole('button', { name: 'Sil: İlan fotoğrafı 4' }).click();
   await expect(page.locator('li[data-status="FAILED"]')).toHaveCount(0);
 

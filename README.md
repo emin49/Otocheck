@@ -28,17 +28,18 @@ pnpm dev         # Web http://localhost:3000 · API http://localhost:4000/api/v1
 
 ## Komutlar
 
-| Komut                                          | Ne yapar                                                                 |
-| ---------------------------------------------- | ------------------------------------------------------------------------ |
-| `pnpm bootstrap`                               | İlk kurulum (idempotent; mevcut `.env`'e dokunmaz)                       |
-| `pnpm dev` / `pnpm dev:worker`                 | Web + API geliştirme sunucuları / arka plan worker'ı                     |
-| `pnpm infra:up` · `infra:down` · `infra:reset` | Docker servisleri (reset verileri siler)                                 |
-| `pnpm db:migrate` · `db:seed` · `db:studio`    | Migration uygula · referans + DEMO veri · Prisma Studio                  |
-| `pnpm lint` · `typecheck` · `format:check`     | Statik kontroller                                                        |
-| `pnpm test`                                    | Birim testleri                                                           |
-| `pnpm test:integration`                        | Gerçek Postgres/Redis/S3 ile entegrasyon testleri (önce `infra:up`)      |
-| `pnpm test:e2e`                                | Playwright uçtan uca testleri (derleme + `infra:up` + migration gerekir) |
-| `pnpm bench:rls`                               | TC-PERF-006 RLS ek yükü ölçümü                                           |
+| Komut                                                     | Ne yapar                                                                            |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm bootstrap`                                          | İlk kurulum (idempotent; mevcut `.env`'e dokunmaz)                                  |
+| `pnpm dev` / `pnpm dev:worker`                            | Web + API geliştirme sunucuları / arka plan worker'ı                                |
+| `pnpm infra:up` · `infra:down` · `infra:reset`            | Docker servisleri (reset verileri siler)                                            |
+| `pnpm db:migrate` · `db:seed` · `db:studio`               | Migration uygula · referans + DEMO veri · Prisma Studio                             |
+| `pnpm lint` · `typecheck` · `format:check`                | Statik kontroller                                                                   |
+| `pnpm test`                                               | Birim testleri                                                                      |
+| `pnpm test:integration`                                   | Gerçek Postgres/Redis/S3 ile entegrasyon testleri (önce `infra:up`)                 |
+| `pnpm test:e2e`                                           | Playwright uçtan uca testleri (derleme + `infra:up` + migration gerekir)            |
+| `pnpm bench:rls`                                          | TC-PERF-006 RLS ek yükü ölçümü                                                      |
+| `pnpm admin:role --email <e-posta> --role PLATFORM_ADMIN` | Personel rolü ata (`--revoke` ile kaldır); önce `pnpm --filter @otocheck/api build` |
 
 ## Yapı
 
