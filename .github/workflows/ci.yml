@@ -96,6 +96,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       # Bu işte bağımlılık kurulmadığı için pnpm önbelleği kullanılmaz.
       - uses: actions/setup-node@v5
-        with: { node-version: '${{ env.NODE_VERSION }}' }
+        # Bu işte bağımlılık kurulmuyor; otomatik paket önbelleği olmayan klasörü kaydetmeye çalışıp işi düşürüyor.
+        with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
       - name: Üretim bağımlılıkları (yüksek ve üstü engeller)
         run: pnpm audit --prod --audit-level high
