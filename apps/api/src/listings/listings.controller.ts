@@ -12,11 +12,20 @@ import {
   Put,
   Query,
   Req,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
   createListingSchema,
+  IMAGE_VARIANTS,
+  imageOrderSchema,
+  imageRegisterSchema,
+  imageUploadRequestSchema,
+  type ImageOrderInput,
+  type ImageUploadRequest,
+  type ImageVariant,
   damagesInputSchema,
   featuresInputSchema,
   LISTING_STATUSES,
@@ -31,7 +40,7 @@ import {
   type UpdateListingInput,
   type VehicleInput,
 } from '@otocheck/shared';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
   type AuthedRequest,
@@ -46,6 +55,7 @@ import {
 } from '../common/auth/policy.decorators.js';
 import { limit } from '../common/request/throttle.js';
 import { ZodValidationPipe } from '../common/validation/zod.pipe.js';
+import { ListingImagesService, type UploadUrlView } from './listing-images.service.js';
 import {
   type ListingSummary,
   ListingsService,
@@ -55,12 +65,16 @@ import {
 } from './listings.service.js';
 
 const uuid = new ParseUUIDPipe();
+const variantPipe = new ZodValidationPipe(z.enum(IMAGE_VARIANTS));
 const statusFilter = new ZodValidationPipe(z.enum(LISTING_STATUSES).optional());
 
 @ApiTags('listings')
 @Controller('listings')
 export class ListingsController {
-  constructor(private readonly listings: ListingsService) {}
+  constructor(
+    private readonly listings: ListingsService,
+    private readonly images: ListingImagesService,
+  ) {}
 
   @Post()
   @Authenticated()
@@ -168,6 +182,81 @@ export class ListingsController {
     @Req() req: Request,
   ): Promise<ManagedListingView> {
     return this.listings.transition(user, id, body, ifMatch, clientInfo(req));
+  }
+
+  @Post(':id/images/upload-url')
+  @Authenticated()
+  @HttpCode(200)
+  @Throttle({ default: { limit: limit(120), ttl: 60 * 60_000 } })
+  @ApiOperation({
+    summary:
+      'Fotoğraf yükleme adresi: karantinaya 5 dk geçerli imzalı PUT (ADR-017, FR-023); JPEG/PNG/WebP, en fazla 15 MB',
+  })
+  uploadUrl(
+    @CurrentUser() user: RequestUser,
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(imageUploadRequestSchema)) body: ImageUploadRequest,
+  ): Promise<UploadUrlView> {
+    return this.images.createUploadUrl(user, id, body);
+  }
+
+  @Post(':id/images')
+  @Authenticated()
+  @Throttle({ default: { limit: limit(120), ttl: 60 * 60_000 } })
+  @ApiOperation({
+    summary: 'Yüklenen fotoğrafı kaydet; tarama ve yeniden kodlama için kuyruğa alınır',
+  })
+  registerImage(
+    @CurrentUser() user: RequestUser,
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(imageRegisterSchema)) body: { uploadId: string },
+    @Req() req: Request,
+  ): Promise<ManagedListingView> {
+    return this.images.register(user, id, body.uploadId, clientInfo(req));
+  }
+
+  @Put(':id/images/order')
+  @Authenticated()
+  @ApiOperation({ summary: 'Fotoğraf sırası ve kapak fotoğrafı' })
+  reorderImages(
+    @CurrentUser() user: RequestUser,
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(imageOrderSchema)) body: ImageOrderInput,
+  ): Promise<ManagedListingView> {
+    return this.images.reorder(user, id, body);
+  }
+
+  @Delete(':id/images/:imageId')
+  @Authenticated()
+  @ApiOperation({ summary: 'Fotoğrafı sil' })
+  removeImage(
+    @CurrentUser() user: RequestUser,
+    @Param('id', uuid) id: string,
+    @Param('imageId', uuid) imageId: string,
+    @Req() req: Request,
+  ): Promise<ManagedListingView> {
+    return this.images.remove(user, id, imageId, clientInfo(req));
+  }
+
+  @Get(':id/images/:imageId/:variant')
+  @PublicWithOptionalUser()
+  @Throttle({ default: { limit: limit(600), ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'İşlenmiş fotoğraf (WebP); yayındaki ilanda herkese, diğerlerinde yöneticilere',
+  })
+  async image(
+    @Req() req: AuthedRequest,
+    @Param('id', uuid) id: string,
+    @Param('imageId', uuid) imageId: string,
+    @Param('variant', variantPipe) variant: ImageVariant,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.images.open(req.user, id, imageId, variant);
+    res.setHeader('Cache-Control', file.isPublic ? 'public, max-age=300' : 'private, max-age=300');
+    return new StreamableFile(file.body, {
+      type: 'image/webp',
+      ...(file.size !== undefined && { length: file.size }),
+    });
   }
 
   @Get(':id/status-history')

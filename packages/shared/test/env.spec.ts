@@ -62,3 +62,17 @@ describe('alan şifreleme anahtarı', () => {
     ).toThrow(/FIELD_ENCRYPTION_KEY/);
   });
 });
+
+describe('dosya tarama ve depolama', () => {
+  it('yerelde tarama varsayılan kapalı; boş S3_PUBLIC_ENDPOINT tanımsız sayılır', () => {
+    const env = parseServerEnv({ ...valid, S3_PUBLIC_ENDPOINT: '' });
+    expect(env.MALWARE_SCANNER).toBe('disabled');
+    expect(env.S3_PUBLIC_ENDPOINT).toBeUndefined();
+    expect(env.CLAMAV_PORT).toBe(3310);
+  });
+  it('üretimde ClamAV taraması zorunlu', () => {
+    expect(() =>
+      parseServerEnv({ ...valid, APP_ENV: 'production', MALWARE_SCANNER: 'disabled' }),
+    ).toThrow(/MALWARE_SCANNER/);
+  });
+});

@@ -1,4 +1,7 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { MEDIA_QUEUE } from '../media/media.constants.js';
+import { ListingImagesService } from './listing-images.service.js';
 import {
   ListingsController,
   MyListingsController,
@@ -7,7 +10,8 @@ import {
 import { ListingsService } from './listings.service.js';
 
 @Module({
+  imports: [BullModule.registerQueue({ name: MEDIA_QUEUE })],
   controllers: [ListingsController, MyListingsController, OrganizationListingsController],
-  providers: [ListingsService],
+  providers: [ListingsService, ListingImagesService],
 })
 export class ListingsModule {}

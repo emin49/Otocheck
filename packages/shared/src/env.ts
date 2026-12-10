@@ -28,6 +28,17 @@ export const serverEnvSchema = z
     S3_ACCESS_KEY_ID: z.string().min(1),
     S3_SECRET_ACCESS_KEY: z.string().min(1),
     S3_FORCE_PATH_STYLE: boolString(false),
+    // Tarayıcının presigned URL ile eriştiği adres (ADR-017). Boşsa S3_ENDPOINT kullanılır.
+    S3_PUBLIC_ENDPOINT: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined)
+      .pipe(z.url().optional()),
+    // Yüklenen dosyaların zararlı yazılım taraması (docs/20 §9). Üretimde clamav zorunlu;
+    // yerelde ClamAV imzaları büyük olduğundan varsayılan kapalıdır ve kayıtta SKIPPED işaretlenir.
+    MALWARE_SCANNER: z.enum(['clamav', 'disabled']).default('disabled'),
+    CLAMAV_HOST: z.string().min(1).default('localhost'),
+    CLAMAV_PORT: port.default(3310),
     WEB_ORIGIN: z.url(),
     SWAGGER_ENABLED: boolString(false),
     PUBLIC_LISTINGS_ENABLED: boolString(false),
@@ -69,6 +80,13 @@ export const serverEnvSchema = z
           code: 'custom',
           path: ['COOKIE_SECURE'],
           message: "Üretimde cookie'ler Secure olmalı",
+        });
+      }
+      if (env.MALWARE_SCANNER !== 'clamav') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MALWARE_SCANNER'],
+          message: 'Üretimde yüklenen dosyalar ClamAV ile taranmalı',
         });
       }
       if (env.MAIL_TRANSPORT !== 'smtp') {

@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -31,6 +32,14 @@ import { InfraModule } from './infra/infra.module.js';
     }),
     DiscoveryModule,
     InfraModule,
+    // API yalnızca kuyruğa iş ekler; işleri worker süreci tüketir (ADR-001).
+    BullModule.forRootAsync({
+      inject: [APP_ENV],
+      useFactory: (env: AppEnv) => ({
+        connection: { url: env.REDIS_URL, maxRetriesPerRequest: null },
+        prefix: 'otc',
+      }),
+    }),
     MailModule,
     AuditModule,
     AuthModule,

@@ -16,6 +16,7 @@ import {
   type VehicleInput,
 } from '@otocheck/shared';
 import { AuditService } from '../audit/audit.service.js';
+import { API_PREFIX } from '../bootstrap.js';
 import type { OrgMembership } from '../auth/authz.service.js';
 import type { ClientInfo, RequestUser } from '../auth/request-user.js';
 import { AppException } from '../common/errors/app.exception.js';
@@ -40,9 +41,10 @@ const listingInclude = {
   },
   organization: { select: { id: true, displayName: true, verificationStatus: true } },
   _count: { select: { images: { where: { status: 'READY' } } } },
+  images: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
 } satisfies Prisma.ListingInclude;
 
-type ListingRow = Prisma.ListingGetPayload<{ include: typeof listingInclude }>;
+export type ListingRow = Prisma.ListingGetPayload<{ include: typeof listingInclude }>;
 
 export interface VehicleView {
   trimId: string | null;
@@ -63,6 +65,34 @@ export interface VehicleView {
   declaredDamageRecordAmount: number | null;
 }
 
+/** Görsel varyant adresleri: API üzerinden, erişim kontrolüyle sunulur (ADR-017). */
+export interface ImageUrls {
+  thumb: string;
+  card: string;
+  large: string;
+}
+
+export interface PublicImageView {
+  id: string;
+  isCover: boolean;
+  width: number | null;
+  height: number | null;
+  urls: ImageUrls;
+}
+
+export interface ManagedImageView {
+  id: string;
+  status: 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED';
+  isCover: boolean;
+  sortOrder: number;
+  width: number | null;
+  height: number | null;
+  /** Yalnızca READY görsellerde. */
+  urls: ImageUrls | null;
+  /** FAILED görsellerde ret nedeni (not_an_image, too_large, infected, ...). */
+  rejectReason: string | null;
+}
+
 /** Herkese açık görünüm: VIN/plaka ve iç kimlikler asla yer almaz (BR-020, AC-045). */
 export interface PublicListingView {
   id: string;
@@ -79,11 +109,15 @@ export interface PublicListingView {
   vehicle: VehicleView;
   damages: { part: string; state: string; note: string | null }[];
   featureIds: string[];
+  /** Yalnızca hazır görseller; kapak önce. */
+  images: PublicImageView[];
 }
 
 /** Sahip / galeri görünümü. VIN ve plakanın yalnızca girilip girilmediği döner. */
-export interface ManagedListingView extends PublicListingView {
+export interface ManagedListingView extends Omit<PublicListingView, 'images'> {
   managed: true;
+  /** Tüm görseller (işleniyor/reddedildi dahil), sıra düzeninde. */
+  images: ManagedImageView[];
   version: number;
   organizationId: string | null;
   createdByMemberId: string | null;
@@ -138,6 +172,14 @@ const OWNER_TARGETS: readonly ListingStatus[] = ['PENDING_APPROVAL', 'DRAFT', 'A
 
 const num = (d: Prisma.Decimal | null) => (d === null ? null : Number(d));
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
+const imageUrls = (listingId: string, imageId: string): ImageUrls => {
+  const base = `/${API_PREFIX}/listings/${listingId}/images/${imageId}`;
+  return { thumb: `${base}/thumb`, card: `${base}/card`, large: `${base}/large` };
+};
+const rejectReasonOf = (v: Prisma.JsonValue): string | null =>
+  v && typeof v === 'object' && !Array.isArray(v) && typeof v.rejectReason === 'string'
+    ? v.rejectReason
+    : null;
 
 @Injectable()
 export class ListingsService {
@@ -148,7 +190,8 @@ export class ListingsService {
   ) {}
 
   /** RLS bağlamı: kullanıcının kendisi + aktif üyelikleri (ADR-004). */
-  private tenant<T>(user: RequestUser | undefined, fn: (tx: TxClient) => Promise<T>): Promise<T> {
+  /** @internal ListingImagesService ile paylaşılır. */
+  tenant<T>(user: RequestUser | undefined, fn: (tx: TxClient) => Promise<T>): Promise<T> {
     return withTenantContext(
       this.prisma.client,
       {
@@ -170,7 +213,8 @@ export class ListingsService {
    * Bireysel ilan: yalnızca sahibi. Görünür ama yönetilemeyen ilan → 403,
    * görünmeyen → 404 (varlık sızdırılmaz).
    */
-  private async access(
+  /** @internal ListingImagesService ile paylaşılır. */
+  async access(
     tx: TxClient,
     user: RequestUser,
     id: string,
@@ -197,7 +241,8 @@ export class ListingsService {
     return { row, membership: null };
   }
 
-  private isPublic(row: { status: ListingStatus; hiddenBySuspension: boolean }): boolean {
+  /** @internal ListingImagesService ile paylaşılır. */
+  isPublic(row: { status: ListingStatus; hiddenBySuspension: boolean }): boolean {
     return LISTING_PUBLIC_STATUSES.includes(row.status) && !row.hiddenBySuspension;
   }
 
@@ -207,7 +252,8 @@ export class ListingsService {
     }
   }
 
-  private assertEditable(row: ListingRow): void {
+  /** @internal ListingImagesService ile paylaşılır. */
+  assertEditable(row: ListingRow): void {
     if (!EDITABLE.includes(row.status)) {
       throw new AppException(
         'LISTING_NOT_EDITABLE',
@@ -220,7 +266,8 @@ export class ListingsService {
     }
   }
 
-  private assertVersion(row: ListingRow, ifMatch: string | undefined): void {
+  /** @internal ListingImagesService ile paylaşılır. */
+  assertVersion(row: ListingRow, ifMatch: string | undefined): void {
     if (ifMatch === undefined) return;
     const v = Number(ifMatch.replace(/^W\//, '').replaceAll('"', ''));
     if (!Number.isInteger(v) || v !== row.version) throw new AppException('VERSION_CONFLICT');
@@ -852,10 +899,21 @@ export class ListingsService {
       vehicle: this.vehicleView(row),
       damages: row.vehicle.damages.map((d) => ({ part: d.part, state: d.state, note: d.note })),
       featureIds: row.vehicle.features.map((f) => f.featureId),
+      images: row.images
+        .filter((i) => i.status === 'READY')
+        .sort((a, b) => Number(b.isCover) - Number(a.isCover))
+        .map((i) => ({
+          id: i.id,
+          isCover: i.isCover,
+          width: i.width,
+          height: i.height,
+          urls: imageUrls(row.id, i.id),
+        })),
     };
   }
 
-  private async managedView(tx: TxClient, row: ListingRow): Promise<ManagedListingView> {
+  /** @internal */
+  async managedView(tx: TxClient, row: ListingRow): Promise<ManagedListingView> {
     const rejection =
       row.status === 'REJECTED'
         ? await tx.listingStatusHistory.findFirst({
@@ -867,6 +925,16 @@ export class ListingsService {
     return {
       ...this.publicView(row),
       managed: true,
+      images: row.images.map((i) => ({
+        id: i.id,
+        status: i.status,
+        isCover: i.isCover,
+        sortOrder: i.sortOrder,
+        width: i.width,
+        height: i.height,
+        urls: i.status === 'READY' ? imageUrls(row.id, i.id) : null,
+        rejectReason: i.status === 'FAILED' ? rejectReasonOf(i.variants) : null,
+      })),
       version: row.version,
       organizationId: row.organizationId,
       createdByMemberId: row.createdByMemberId,

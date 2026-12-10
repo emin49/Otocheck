@@ -70,6 +70,11 @@ export const TR_CITIES = [
 export const LISTING_MIN_IMAGES = 3;
 export const LISTING_MAX_IMAGES = 30;
 export const LISTING_MAX_PRICE = 100_000_000;
+/** AC-042: en fazla 15 MB; yalnızca tarayıcıların ve sharp'ın güvenle işlediği biçimler. */
+export const LISTING_IMAGE_MAX_BYTES = 15 * 1024 * 1024;
+export const LISTING_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const IMAGE_VARIANTS = ['thumb', 'card', 'large'] as const;
+export type ImageVariant = (typeof IMAGE_VARIANTS)[number];
 export const MIN_MODEL_YEAR = 1950;
 
 /** Model yılı üst sınırı: bir sonraki takvim yılı (AC-041). */
@@ -185,6 +190,28 @@ export const featuresInputSchema = z.strictObject({
     .transform((a) => [...new Set(a)]),
 });
 export type FeaturesInput = z.infer<typeof featuresInputSchema>;
+
+export const imageUploadRequestSchema = z.strictObject({
+  contentType: z.enum(LISTING_IMAGE_TYPES, 'Yalnızca JPEG, PNG veya WebP yüklenebilir'),
+  sizeBytes: z
+    .number()
+    .int()
+    .positive()
+    .max(LISTING_IMAGE_MAX_BYTES, 'Dosya en fazla 15 MB olabilir'),
+});
+export type ImageUploadRequest = z.infer<typeof imageUploadRequestSchema>;
+
+export const imageRegisterSchema = z.strictObject({ uploadId: z.uuid() });
+
+export const imageOrderSchema = z.strictObject({
+  imageIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(LISTING_MAX_IMAGES)
+    .refine((a) => new Set(a).size === a.length, 'Görsel tekrarlanamaz'),
+  coverImageId: z.uuid().optional(),
+});
+export type ImageOrderInput = z.infer<typeof imageOrderSchema>;
 
 /** Sahip tarafından istenebilecek hedefler; geçerlilik LISTING_TRANSITIONS ile denetlenir. */
 export const listingTransitionSchema = z.strictObject({
