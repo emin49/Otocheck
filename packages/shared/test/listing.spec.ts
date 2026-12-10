@@ -104,3 +104,24 @@ describe('BR-001 eksik alanlar', () => {
     ).toEqual(['trimId', 'price', 'damages', 'images']);
   });
 });
+
+describe('moderasyon gerekçeleri (FR-222)', () => {
+  it('"Diğer" için not zorunlu; metin şablon + not', async () => {
+    const { moderationDecisionSchema, formatRejectionReason } = await import('../src/listing.js');
+    expect(moderationDecisionSchema.safeParse({ reasonCode: 'OTHER' }).success).toBe(false);
+    expect(moderationDecisionSchema.safeParse({ reasonCode: 'NOPE' }).success).toBe(false);
+    const ok = moderationDecisionSchema.parse({ reasonCode: 'PHOTO_QUALITY', note: ' Bulanık ' });
+    expect(formatRejectionReason(ok)).toBe(
+      'Fotoğraflar yetersiz, ilgisiz veya düşük kaliteli: Bulanık',
+    );
+  });
+
+  it('moderatör yalnızca onay bekleyeni onaylar/reddeder, yayındakini kaldırır', async () => {
+    const { canTransitionListing } = await import('../src/index.js');
+    expect(canTransitionListing('PENDING_APPROVAL', 'ACTIVE', 'MODERATOR')).toBe(true);
+    expect(canTransitionListing('PENDING_APPROVAL', 'REJECTED', 'MODERATOR')).toBe(true);
+    expect(canTransitionListing('ACTIVE', 'REJECTED', 'MODERATOR')).toBe(true);
+    expect(canTransitionListing('ACTIVE', 'REJECTED', 'OWNER')).toBe(false);
+    expect(canTransitionListing('DRAFT', 'ACTIVE', 'MODERATOR')).toBe(false);
+  });
+});

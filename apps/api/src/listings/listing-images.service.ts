@@ -270,7 +270,35 @@ export class ListingImagesService {
     imageId: string,
     variant: ImageVariant,
   ): Promise<{ body: Readable; size?: number; isPublic: boolean }> {
-    const found = await this.listings.tenant(user, async (tx) => {
+    const found = await this.locate(user, listingId, imageId, variant).catch(async (e: unknown) => {
+      // Moderatör (tenant dışı) onay bekleyen/yayından kaldırılmış ilanın görsellerini görür.
+      if (
+        !(e instanceof AppException && e.code === 'NOT_FOUND') ||
+        !user?.permissions.includes('listing.moderate')
+      )
+        throw e;
+      return this.listings.adminTx(async (tx) => {
+        const row = await tx.listing.findFirst({
+          where: { id: listingId, deletedAt: null, status: { not: 'DRAFT' } },
+          select: { images: true },
+        });
+        const image = row?.images.find((i) => i.id === imageId && i.status === 'READY');
+        const key = image ? variantKeyMap(image.variants)?.[variant] : undefined;
+        if (!key) throw new AppException('NOT_FOUND');
+        return { key, isPublic: false };
+      });
+    });
+    const obj = await this.storage.getStream(found.key);
+    return { body: obj.body, size: obj.size, isPublic: found.isPublic };
+  }
+
+  private locate(
+    user: RequestUser | undefined,
+    listingId: string,
+    imageId: string,
+    variant: ImageVariant,
+  ): Promise<{ key: string; isPublic: boolean }> {
+    return this.listings.tenant(user, async (tx) => {
       let isPublic = false;
       let row = null;
       if (user) {
@@ -296,8 +324,6 @@ export class ListingImagesService {
       if (!key) throw new AppException('NOT_FOUND');
       return { key, isPublic };
     });
-    const obj = await this.storage.getStream(found.key);
-    return { body: obj.body, size: obj.size, isPublic: found.isPublic };
   }
 
   private assertCapacity(images: { status: string }[]): void {

@@ -220,6 +220,44 @@ export const listingTransitionSchema = z.strictObject({
 });
 export type ListingTransitionInput = z.infer<typeof listingTransitionSchema>;
 
+/**
+ * Moderasyon ret/yayından kaldırma gerekçe şablonları (FR-222). Satıcıya şablon metni
+ * ve (varsa) moderatör notu gösterilir. `OTHER` seçilirse not zorunludur.
+ */
+export const LISTING_REJECTION_REASONS = {
+  MISSING_OR_WRONG_INFO: 'İlan bilgileri eksik veya araçla uyuşmuyor',
+  PHOTO_QUALITY: 'Fotoğraflar yetersiz, ilgisiz veya düşük kaliteli',
+  PERSONAL_DATA_VISIBLE: 'Fotoğraflarda veya açıklamada plaka/kişisel bilgi görünüyor',
+  PRICE_MISLEADING: 'Fiyat yanıltıcı veya gerçekçi değil',
+  CONTACT_INFO_IN_TEXT: 'Açıklamada iletişim bilgisi veya yönlendirme var',
+  DUPLICATE_LISTING: 'Aynı araç için başka bir ilan yayında',
+  PROHIBITED_CONTENT: 'Kurallara aykırı içerik',
+  OTHER: 'Diğer',
+} as const;
+export type ListingRejectionReason = keyof typeof LISTING_REJECTION_REASONS;
+export const LISTING_REJECTION_REASON_CODES = Object.keys(
+  LISTING_REJECTION_REASONS,
+) as ListingRejectionReason[];
+
+export const moderationDecisionSchema = z
+  .strictObject({
+    reasonCode: z.enum(
+      LISTING_REJECTION_REASON_CODES as [ListingRejectionReason, ...ListingRejectionReason[]],
+    ),
+    note: optionalText(1000),
+  })
+  .refine((v) => v.reasonCode !== 'OTHER' || !!v.note, {
+    path: ['note'],
+    message: '"Diğer" seçildiğinde açıklama zorunludur',
+  });
+export type ModerationDecisionInput = z.infer<typeof moderationDecisionSchema>;
+
+/** Satıcıya gösterilen gerekçe metni: şablon + not. */
+export const formatRejectionReason = (input: ModerationDecisionInput): string =>
+  input.note
+    ? `${LISTING_REJECTION_REASONS[input.reasonCode]}: ${input.note}`
+    : LISTING_REJECTION_REASONS[input.reasonCode];
+
 export const catalogRequestSchema = z.strictObject({
   brand: z.string().trim().min(1).max(60),
   model: z.string().trim().min(1).max(80),

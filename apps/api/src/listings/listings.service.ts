@@ -31,7 +31,7 @@ const MAX_OPEN_DRAFTS = 50;
 const EDITABLE: readonly ListingStatus[] = ['DRAFT', 'ACTIVE'];
 const SYSTEM_REAPPROVAL_REASON = 'FR-028: kritik alan düzenlendi, yeniden onay gerekli';
 
-const listingInclude = {
+export const listingInclude = {
   vehicle: {
     include: {
       trim: { include: { model: { include: { brand: true } } } },
@@ -198,6 +198,18 @@ export class ListingsService {
         userId: user?.userId ?? null,
         orgIds: user?.memberships.map((m) => m.organizationId) ?? [],
       },
+      fn,
+    );
+  }
+
+  /**
+   * Platform personeli (moderasyon) bağlamı: RLS atlanır. Çağıran taraf izni
+   * (`listing.moderate` vb.) denetlemek ve denetim kaydı yazmak zorundadır (ADR-004).
+   */
+  adminTx<T>(fn: (tx: TxClient) => Promise<T>): Promise<T> {
+    return withTenantContext(
+      this.prisma.client,
+      { userId: null, orgIds: [], bypassTenant: true },
       fn,
     );
   }
@@ -839,7 +851,8 @@ export class ListingsService {
 
   // ------------------------------------------------------------- görünümler
 
-  private missingFields(row: ListingRow): ListingRequiredField[] {
+  /** @internal */
+  missingFields(row: ListingRow): ListingRequiredField[] {
     const v = row.vehicle;
     return listingMissingFields({
       trimId: v.trimId,

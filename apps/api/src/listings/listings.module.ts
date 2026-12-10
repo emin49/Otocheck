@@ -13,5 +13,6 @@ import { ListingsService } from './listings.service.js';
   imports: [BullModule.registerQueue({ name: MEDIA_QUEUE })],
   controllers: [ListingsController, MyListingsController, OrganizationListingsController],
   providers: [ListingsService, ListingImagesService],
+  exports: [ListingsService],
 })
 export class ListingsModule {}

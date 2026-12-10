@@ -41,6 +41,12 @@ export const LISTING_TRANSITIONS: readonly Transition<ListingStatus, ListingActo
     actors: ['SYSTEM'],
     guard: 'BR-015 rezerve eden işlem COMPLETED',
   },
+  {
+    from: 'ACTIVE',
+    to: 'REJECTED',
+    actors: ['MODERATOR'],
+    guard: 'FR-222 yayından kaldırma; gerekçe zorunlu, açık işlem yok (ADR-026)',
+  },
   { from: 'ACTIVE', to: 'SOLD', actors: ['OWNER'], guard: 'Platform dışı satış beyanı' },
   { from: 'ACTIVE', to: 'ARCHIVED', actors: ['OWNER', 'SYSTEM'], guard: 'FR-029 açık işlem yok' },
   { from: 'REJECTED', to: 'ARCHIVED', actors: ['OWNER', 'SYSTEM'] },
