@@ -98,6 +98,7 @@
 - **Bağlam:** Büyük dosyaların API sürecinden geçmesi bellek ve bant genişliği maliyeti doğurur.
 - **Karar:** API izin/limit kontrolü sonrası 5 dk geçerli presigned PUT (karantina öneki); worker tarama sonrası temiz öneke taşır ([20 §9](20-security-and-privacy.md)).
 - **Sonuç:** (−) İstemci iki adımlı akış yönetir; yarım kalan yüklemeler için 24 saatlik temizlik işi gerekir.
+- **Uygulama notu (2026-12-10, Faz 4 Dilim 4):** İlan fotoğrafları için uygulandı. Temiz önek adı `media/` oldu. Tarayıcı imzalı adrese doğrudan yüklediği için depolama origin'i web CSP `connect-src` listesine ve bucket CORS kuralına eklendi. AWS SDK v3'ün varsayılan sağlama toplamı imzası tarayıcı yüklemesini bozduğundan `requestChecksumCalculation: 'WHEN_REQUIRED'` kullanılıyor.
 
 ## ADR-018 — Belgeler için polimorfik sahiplik + DB trigger bütünlüğü
 - **Durum:** Kabul edildi (2026-12-08, Faz 2 onayı)

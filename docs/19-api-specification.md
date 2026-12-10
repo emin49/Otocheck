@@ -157,6 +157,7 @@ Sütunlar: **Yetki** = gerekli izin kodu ve/veya politika (izin kodları: [20 §
 | POST | `/listings/{id}/images` | sahip/org | Yüklenen dosyayı kaydet → işleme kuyruğu | FR-023 |
 | PATCH | `/listings/{id}/images/order` | sahip/org | Sıra + kapak | FR-023 |
 | DELETE | `/listings/{id}/images/{imageId}` | sahip/org | | FR-023 |
+| GET | `/listings/{id}/images/{imageId}/{thumb\|card\|large}` | herkese açık ilan: herkes; diğer: sahip/org | İşlenmiş WebP görsel (bucket doğrudan sunulmaz) | FR-023 |
 | POST | `/listings/{id}/transitions` | haritaya göre | `{to, reason?}` — submit, withdraw, archive, republish, markSoldExternally | FR-026, FR-029 |
 | GET | `/listings/{id}/status-history` | sahip/org/moderatör | | FR-030 |
 | GET | `/me/listings` | oturum | | — |

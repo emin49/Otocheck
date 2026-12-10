@@ -20,6 +20,23 @@ export interface VehicleView {
   declaredDamageRecordAmount: number | null;
 }
 
+export interface ImageUrls {
+  thumb: string;
+  card: string;
+  large: string;
+}
+
+export interface ManagedImage {
+  id: string;
+  status: 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED';
+  isCover: boolean;
+  sortOrder: number;
+  width: number | null;
+  height: number | null;
+  urls: ImageUrls | null;
+  rejectReason: string | null;
+}
+
 export interface ManagedListing {
   id: string;
   managed: true;
@@ -39,6 +56,7 @@ export interface ManagedListing {
   featureIds: string[];
   wizardStep: number;
   readyImageCount: number;
+  images: ManagedImage[];
   hasVin: boolean;
   hasPlate: boolean;
   missingFields: ListingRequiredField[];

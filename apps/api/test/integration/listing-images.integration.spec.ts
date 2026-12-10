@@ -290,17 +290,17 @@ describe('sıralama, kapak, silme ve yayın (FR-023, BR-001)', () => {
     const pending = await upload(u, id, png, 'image/png');
     const order = [ids[2]!, pending.id, ids[0]!, ids[1]!];
 
-    const badCover = await csrf(u, u.agent.put(`/api/v1/listings/${id}/images/order`)).send({
+    const badCover = await csrf(u, u.agent.patch(`/api/v1/listings/${id}/images/order`)).send({
       imageIds: order,
       coverImageId: pending.id,
     });
     expect(badCover.status).toBe(400);
-    const mismatch = await csrf(u, u.agent.put(`/api/v1/listings/${id}/images/order`)).send({
+    const mismatch = await csrf(u, u.agent.patch(`/api/v1/listings/${id}/images/order`)).send({
       imageIds: ids,
     });
     expect(mismatch.status).toBe(400);
 
-    const ok = await csrf(u, u.agent.put(`/api/v1/listings/${id}/images/order`))
+    const ok = await csrf(u, u.agent.patch(`/api/v1/listings/${id}/images/order`))
       .send({ imageIds: order, coverImageId: ids[1] })
       .expect(200);
     const list = ok.body.images as ImageView[];

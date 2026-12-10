@@ -144,6 +144,14 @@ Silme talebi işleme kuralı (BR-025): Yasal saklama gerektiren kayıtlarda kiş
 3. Worker: dosyayı okur, magic-byte MIME doğrulaması, ClamAV, görselse sharp ile yeniden kodlama + metadata temizleme, `clean/` önekine taşır, `scanStatus=CLEAN`.
 4. Başarısızlıkta `INFECTED/REJECTED`, dosya silinir, kullanıcı bilgilendirilir.
 
+**Uygulama durumu (Faz 4, Dilim 4 — ilan fotoğrafları):** adım 1–4 uygulandı. Ayrıntılar:
+- Yükleme niyeti Redis'te tek kullanımlıktır (15 dk); kayıtta nesnenin varlığı ve bildirilen boyutla eşleşmesi `HEAD` ile doğrulanır. İmzalı adres yalnızca bildirilen `Content-Length` ve `Content-Type` ile çalışır.
+- Worker: 15 MB okuma sınırı, sharp ile biçim tespiti (yalnızca JPEG/PNG/WebP; 50 MP piksel sınırı), ClamAV `INSTREAM` taraması, EXIF yönüne göre döndürme ve WebP olarak yeniden kodlama (thumb 320, card 800, large 1600 px). Çıktıya hiçbir metadata (EXIF, GPS, XMP) yazılmaz. Varyantlar `media/` önekine yazılır, karantina nesnesi silinir.
+- Reddedilen dosya `FAILED` olur, nedeni (`not_an_image`, `infected` vb.) kullanıcıya gösterilir, dosya silinir. Zararlı yazılım bulgusu denetim kaydına (`media.infected`) yazılır.
+- Görseller bucket'tan doğrudan sunulmaz. API, ilan görünürlüğüne göre sunar: yayındaki ilan herkese, diğer durumlar yalnızca sahibine veya galeri üyesine.
+- `MALWARE_SCANNER=disabled` yalnızca yerel/test ortamında geçerlidir; üretimde ortam doğrulaması `clamav` ister. Tarayıcıya ulaşılamazsa iş yeniden denenir, dosya hiçbir koşulda "temiz" sayılmaz.
+- **Açık:** fotoğraflardaki plaka ve yüzlerin otomatik bulanıklaştırılması yok; kullanıcı arayüzde uyarılıyor ve moderasyon (E-05) kontrol edecek. Yarım kalan karantina yüklemelerini silen 24 saatlik temizlik işi henüz yok.
+
 ## 10. Güvenli yazılım geliştirme yaşam döngüsü
 - PR şablonunda güvenlik kontrol maddeleri (yetki dekoratörü, tenant kapsamı, log redaksiyonu, girdi doğrulama).
 - CI: lint (güvenlik kuralları), typecheck, test, `pnpm audit --prod`, gitleaks, Trivy (imaj tarama), Semgrep (SAST, opsiyonel).

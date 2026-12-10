@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Uçtan uca testler: gerçek API (derlenmiş) + Next.js üretim sunucusu.
- * Önkoşul: `pnpm infra:up`, `pnpm build` ve migration'lar uygulanmış olmalı.
+ * API + worker + web. Önkoşul: `pnpm infra:up`, `pnpm build` ve migration'lar uygulanmış olmalı.
  */
 const root = path.resolve(import.meta.dirname, '../..');
 const envFile = fs.existsSync(path.join(root, '.env')) ? '.env' : '.env.example';
@@ -53,6 +53,14 @@ export default defineConfig({
       command: 'node ../api/dist/main.js',
       url: `http://localhost:${API_PORT}/api/v1/health/live`,
       env: sharedEnv,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      // Fotoğraf işleme kuyruğunu tüketen worker (ADR-001, ADR-017).
+      command: 'node ../api/dist/worker.js',
+      env: { ...sharedEnv, LOG_LEVEL: 'info' },
+      wait: { stdout: /Worker başladı/ },
       reuseExistingServer: false,
       timeout: 60_000,
     },

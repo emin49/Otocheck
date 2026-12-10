@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  DAMAGE_PARTS,
-  DAMAGE_STATES,
-  LISTING_MIN_IMAGES,
-  TR_CITIES,
-  type ListingStatus,
-} from '@otocheck/shared';
+import { DAMAGE_PARTS, DAMAGE_STATES, TR_CITIES, type ListingStatus } from '@otocheck/shared';
 import {
   Alert,
   Badge,
@@ -37,6 +31,7 @@ import {
 } from '@/lib/listing-types';
 import { useHydrated } from '@/lib/use-hydrated';
 import { tr } from '@/i18n/tr';
+import { PhotoManager } from './photo-manager';
 import { VehicleForm } from './vehicle-form';
 
 const t = tr.listing;
@@ -250,7 +245,12 @@ export function ListingWizard({ id }: { id: string }) {
               />
             )}
             {step === 'photos' && (
-              <PhotosStep listing={listing} onNext={() => setStep(next('photos'))} />
+              <PhotosStep
+                listing={listing}
+                editable={editable}
+                onChanged={setListing}
+                onNext={() => setStep(next('photos'))}
+              />
             )}
             {step === 'details' && (
               <DetailsStep
@@ -445,14 +445,20 @@ function DamagesStep({
 }
 
 /** E-12a gelene kadar yalnızca bilgi verir; işlevsiz yükleme düğmesi gösterilmez. */
-function PhotosStep({ listing, onNext }: { listing: ManagedListing; onNext: () => void }) {
+function PhotosStep({
+  listing,
+  editable,
+  onChanged,
+  onNext,
+}: {
+  listing: ManagedListing;
+  editable: boolean;
+  onChanged: (l: ManagedListing) => void;
+  onNext: () => void;
+}) {
   return (
-    <div className="flex flex-col gap-4">
-      <Alert tone="warning">
-        <strong className="block">{t.photosTitle}</strong>
-        {t.photosBody}
-      </Alert>
-      <p className="text-sm">{t.photoCount(listing.readyImageCount, LISTING_MIN_IMAGES)}</p>
+    <div className="flex flex-col gap-6">
+      <PhotoManager listing={listing} editable={editable} onChanged={onChanged} />
       <Button type="button" variant="outline" onClick={onNext} className="self-start">
         {t.steps.details} →
       </Button>

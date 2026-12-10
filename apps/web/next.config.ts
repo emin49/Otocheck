@@ -2,6 +2,11 @@ import type { NextConfig } from 'next';
 
 const apiInternalUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 const isDev = process.env.NODE_ENV !== 'production';
+// Fotoğraflar tarayıcıdan doğrudan depolamaya (presigned PUT) yüklenir (ADR-017);
+// CSP bu origin'e bağlantıya izin vermeli. Değer derleme anında sabitlenir.
+const storageOrigin = new URL(
+  process.env.S3_PUBLIC_ENDPOINT || process.env.S3_ENDPOINT || 'http://localhost:8333',
+).origin;
 
 /**
  * Güvenlik başlıkları (docs/20 §11). Next.js satır içi betikleri nedeniyle
@@ -14,7 +19,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${storageOrigin}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

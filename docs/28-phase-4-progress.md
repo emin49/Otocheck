@@ -101,7 +101,7 @@
 | Galeri ilanları: oluşturan + sorumlu üye, `org.listings.manage`, `org.price.change`, doğrulanmamış galeri onaya gönderemez — FR-033, AC-030 | ✅ | API entegrasyon |
 | Yalnızca taslak silinir (yumuşak silme, ADR-025) | ✅ | API entegrasyon + E2E |
 | Web: `/ilanlarim` (bireysel + galeri envanteri), `/ilan/yeni`, `/ilan/[id]/duzenle` (6 adımlı sihirbaz, kaldığı adımdan devam), demo katalog rozeti | ✅ | `e2e/listing.spec.ts` (axe kontrolleri dahil) |
-| Fotoğraflar (FR-023) | ⏳ | Sihirbazda bilgi adımı olarak var, işlevsiz düğme yok. Yükleme altyapısı E-12a ile gelecek |
+| Fotoğraflar (FR-023) | ✅ Dilim 4 | Bkz. Dilim 4 |
 | Görüntülenme/favori sayacı (FR-031) | 🟡 | Alanlar yönetim görünümünde dönüyor; sayaç artırma arama/detay dilimiyle |
 
 ### Bu dilimde bulunan ve düzeltilen hatalar
@@ -128,3 +128,45 @@
 - ⏳ **Katalog yönetimi (FR-225, US-017):** admin paneliyle birlikte.
 - ⏳ **Silinen taslakların temizlenmesi:** KVKK saklama işi.
 - ⏳ **Önceki dilimlerden devam eden konular:** telefon OTP, galeri doğrulama, outbox ile e-posta, Redis tabanlı rate limit, anahtar rotasyonu.
+
+## Dilim 4 — İlan fotoğrafları (E-12a görsel kısmı, FR-023) — 2026-12-10
+
+### Tamamlananlar
+| Kapsam | Durum | Kanıt |
+|---|---|---|
+| İmzalı adresle doğrudan depolamaya yükleme (karantina öneki, 5 dk, boyut ve tür imzada), tek kullanımlık yükleme kimliği — ADR-017 | ✅ | `listing-images.integration.spec.ts` (gerçek SeaweedFS'e PUT) |
+| Biçim ve boyut sınırı: JPEG/PNG/WebP, 15 MB — AC-042 | ✅ | aynı |
+| İlan başına 30 fotoğraf; reddedilenler sayılmaz — AC-044 | ✅ | aynı |
+| Worker: magic-byte biçim doğrulaması, ClamAV taraması, WebP varyantlar, EXIF/GPS dahil tüm metadata'nın silinmesi — AC-043 | ✅ | aynı (çıktıda EXIF/XMP olmadığı doğrulanıyor); clamd protokolü sahte sunucuyla birim testinde |
+| Görsel olmayan dosya → `FAILED` + neden, dosya silinir | ✅ | API entegrasyon + E2E |
+| Sıralama, kapak seçimi (yalnızca hazır görsel), silme; kapak silinirse sıradaki kapak olur | ✅ | API entegrasyon + E2E |
+| Yayındaki ilanın fotoğrafı 3'ün altına düşürülemez (BR-001) | ✅ | API entegrasyon |
+| Görsellerin API üzerinden, ilan görünürlüğüne göre sunulması; herkese açık görünümde yalnızca hazır görseller | ✅ | API entegrasyon |
+| 3 hazır fotoğrafla onaya gönderme (BR-001 artık arayüzden karşılanabiliyor) | ✅ | API entegrasyon + E2E |
+| Kalıcı işleme hatası: denemeler bitince görsel "İşlenemedi" durumuna çekilir | 🟡 | Kod var (`MediaProcessor.onFailed`); otomatik testi yok |
+| Web: fotoğraf adımı (çoklu seçim, ilerleme, işleniyor/reddedildi durumu, kapak, sıra, sil, gizlilik uyarısı) | ✅ | `e2e/listing.spec.ts` (gerçek worker ile, axe dahil) |
+
+### Bu dilimde bulunan ve düzeltilen hatalar
+- **Tarayıcı yüklemesi 400 dönüyordu:** AWS SDK v3 imzalı adrese varsayılan olarak CRC32 sağlama toplamı ekliyor; tarayıcı bunu göndermediği için depolama isteği reddediyordu. Yalnızca gerektiğinde hesaplanacak şekilde ayarlandı.
+- **Eşzamanlı işleme yarışı:** aynı görsel iki kez işlenirse, kaybeden deneme kazananın varyantlarını silebiliyordu. Artık yalnızca görsel gerçekten silinmişse temizlik yapılıyor.
+
+### Testler
+- **Unit:** shared 42, API 36 (4'ü yeni clamd testi), database 11, web 13.
+- **Entegrasyon:** API 73 (9 fotoğraf + 1 worker medya kuyruğu testi yeni).
+- **E2E:** 12 test (1 yeni fotoğraf senaryosu, ilk senaryo güncellendi); 2 kez tekrarlandı, 24/24 geçti. Playwright artık worker'ı da başlatıyor.
+- lint, typecheck, build ve format kontrolleri temiz.
+
+### Kararlar
+- ADR-017 uygulama notu eklendi: temiz önek `media/`; depolama origin'i CSP `connect-src` listesinde; bucket CORS kuralı yerel/test ortamında API açılışında kuruluyor (üretimde altyapı tarafından).
+- Yeni hata kodu: `LISTING_IMAGE_LIMIT` (409).
+- Yeni ortam değişkenleri: `S3_PUBLIC_ENDPOINT`, `MALWARE_SCANNER` (`clamav` | `disabled`; üretimde `clamav` zorunlu), `CLAMAV_HOST`, `CLAMAV_PORT`.
+- Fotoğraf eklemek/silmek ilan sürümünü (`version`) artırmaz. Böylece fotoğraf işlemleri diğer adımlardaki kayıtlarla sürüm çakışması yaratmaz.
+- Sıralama ucu spesifikasyondaki gibi `PATCH /listings/{id}/images/order`.
+
+### Bilinen eksikler / sonraki dilimler
+- ⚠️ **Plaka/yüz bulanıklaştırma yok:** kullanıcı uyarılıyor. Yayındaki ilana eklenen fotoğraf yeniden onaya düşmüyor; moderasyon dilimiyle birlikte ele alınmalı.
+- ⏳ **Gerçek ClamAV ile test:** compose'da `scan` profili var, ancak imza indirmesi uzun sürdüğü için CI'da çalıştırılmıyor; yerel ve CI testleri `MALWARE_SCANNER=disabled` ile koşuyor.
+- ⏳ **Temizlik işleri:** yarım kalan karantina yüklemeleri (24 saat), reddedilen görsel kayıtları, silinen taslakların görselleri.
+- ⏳ **Galeri doğrulama belgeleri:** aynı yükleme altyapısıyla belge tipine (PDF) genişletilecek.
+- ⏳ **Moderasyon (E-05), herkese açık ilan sayfası ve arama (E-06):** sıradaki dilimler.
+

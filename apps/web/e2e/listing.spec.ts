@@ -1,10 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible, signUpAndLogin } from './helpers';
 
 /**
  * İlan sihirbazı (TC-E2E-003): demo katalogdan araç seçimi → adımlar → önizleme.
  * Demo katalog `pnpm db:seed` ile yüklenir (is_demo, "Demo" önekli kayıtlar).
- * Fotoğraf yükleme henüz yok (E-12a); bu yüzden onaya gönderme kapalı kalır.
+ * İlk senaryo fotoğrafsız kalır (onaya gönderme kapalı); ikincisi gerçek yükleme + worker
+ * işleme ile onaya gönderir.
  */
 const PASSWORD = 'test_only_pw_e2e_listing';
 const VIN = 'WVWZZZ1KZAW000123';
@@ -57,8 +58,9 @@ test('bireysel satıcı taslak ilanı adım adım doldurur; VIN gösterilmez', a
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Kaydet ve devam et' }).click();
 
-  // Fotoğraf adımı: işlevsiz düğme yok, durum açıkça belirtilir
-  await expect(page.getByText('Fotoğraf yükleme henüz kullanıma açık değil')).toBeVisible();
+  // Fotoğraf adımı: henüz fotoğraf yok
+  await expect(page.getByText('Hazır fotoğraf: 0 / en az 3')).toBeVisible();
+  await expect(page.getByText('Henüz fotoğraf yok.')).toBeVisible();
   await page
     .getByRole('button', { name: /Fiyat ve konum/ })
     .last()
@@ -107,4 +109,85 @@ test('bireysel satıcı taslak ilanı adım adım doldurur; VIN gösterilmez', a
   await page.getByRole('button', { name: 'Taslağı sil' }).click();
   await expect(page).toHaveURL((u) => u.pathname === '/ilanlarim');
   await expect(page.getByText('Henüz ilanınız yok.')).toBeVisible();
+});
+
+/** Tarayıcıda canvas ile gerçek JPEG üretir (test görseli; harici dosya gerekmez). */
+async function jpeg(page: Page, color: string): Promise<Buffer> {
+  const b64 = await page.evaluate((c) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = c;
+    ctx.fillRect(0, 0, 640, 480);
+    return canvas.toDataURL('image/jpeg', 0.8).split(',')[1]!;
+  }, color);
+  return Buffer.from(b64, 'base64');
+}
+
+test('fotoğraflar yüklenir, işlenir ve ilan onaya gönderilir (FR-023, BR-001)', async ({
+  page,
+}) => {
+  const stamp = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+  await signUpAndLogin(page, `foto${stamp}@ornek.test`, PASSWORD);
+  await page.goto('/ilan/yeni');
+  await page.getByLabel('Marka').selectOption({ label: 'Demo Marka Anadolu' });
+  await page.getByLabel('Model', { exact: true }).selectOption({ label: 'Demo Sedan' });
+  await page.getByLabel('Model yılı').selectOption('2022');
+  await page.getByLabel('Donanım paketi / motor').selectOption({ label: 'Demo Donanım' });
+  await page.getByLabel('Kilometre').fill('15000');
+  await page.getByRole('button', { name: 'Kaydet ve devam et' }).click();
+  await expect(page).toHaveURL(/\/ilan\/[0-9a-f-]{36}\/duzenle$/);
+  await page.getByRole('button', { name: 'Kaydet ve devam et' }).click(); // donanım
+  await expect(page.getByLabel('Motor kaputu: durum')).toBeVisible();
+  await page.getByRole('button', { name: 'Kaydet ve devam et' }).click(); // hasar
+
+  await expect(page.getByText('Hazır fotoğraf: 0 / en az 3')).toBeVisible();
+  const files = await Promise.all(
+    ['#c0392b', '#2980b9', '#27ae60'].map(async (c, i) => ({
+      name: `arac-${i + 1}.jpg`,
+      mimeType: 'image/jpeg',
+      buffer: await jpeg(page, c),
+    })),
+  );
+  // Uzantısı/türü görsel gibi görünen ama görsel olmayan dosya: worker reddeder
+  files.push({ name: 'sahte.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<html>x</html>') });
+  await page.locator('#listing-photos').setInputFiles(files);
+
+  // Worker işledikçe sayfa kendini yeniler
+  await expect(page.getByText('Hazır fotoğraf: 3 / en az 3')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Reddedildi: Dosya geçerli bir görsel değil')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'İlan fotoğrafı 1' })).toBeVisible();
+  await expect(
+    page.locator('li[data-status="READY"]').first().getByText('Kapak', { exact: true }),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  // Kapak değiştir, reddedileni sil
+  await page.getByRole('button', { name: 'Kapak yap: İlan fotoğrafı 3' }).click();
+  await expect(
+    page.locator('li[data-status]').nth(2).getByText('Kapak', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Sil: İlan fotoğrafı 4' }).click();
+  await expect(page.locator('li[data-status="FAILED"]')).toHaveCount(0);
+
+  // Görsel API üzerinden WebP olarak gelir
+  const src = await page.getByRole('img', { name: 'İlan fotoğrafı 1' }).getAttribute('src');
+  const img = await page.request.get(src!);
+  expect(img.status()).toBe(200);
+  expect(img.headers()['content-type']).toBe('image/webp');
+
+  await page
+    .getByRole('button', { name: /Fiyat ve konum/ })
+    .last()
+    .click();
+  await page.getByLabel('İlan başlığı').fill('Fotoğraflı demo sedan');
+  await page.getByLabel('Fiyat (TL)').fill('990000');
+  await page.getByLabel('İl', { exact: true }).selectOption('İzmir');
+  await page.getByLabel('İlçe').fill('Bornova');
+  await page.getByRole('button', { name: 'Kaydet ve devam et' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Fotoğraflı demo sedan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Onaya gönder' }).click();
+  await expect(page.getByText('Onay bekliyor').first()).toBeVisible();
 });

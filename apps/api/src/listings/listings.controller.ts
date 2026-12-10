@@ -215,7 +215,7 @@ export class ListingsController {
     return this.images.register(user, id, body.uploadId, clientInfo(req));
   }
 
-  @Put(':id/images/order')
+  @Patch(':id/images/order')
   @Authenticated()
   @ApiOperation({ summary: 'Fotoğraf sırası ve kapak fotoğrafı' })
   reorderImages(
