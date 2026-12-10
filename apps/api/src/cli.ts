@@ -28,13 +28,13 @@ async function main(): Promise<void> {
       cmd,
     );
     const text = { granted: 'Rol atandı', revoked: 'Rol kaldırıldı', unchanged: 'Değişiklik yok' };
-    console.log(`${text[result]}: ${cmd.role}`);
+    process.stdout.write(`${text[result]}: ${cmd.role}\n`);
   } finally {
     await app.close();
   }
 }
 
 main().catch((err: unknown) => {
-  console.error((err as Error).message);
+  process.stderr.write(`${(err as Error).message}\n`);
   process.exitCode = 1;
 });
